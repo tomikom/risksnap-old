@@ -122,15 +122,16 @@ body > nav > ul > li.dropdown > button.dropbtn { color:#0000ff !important; backg
         <label>Option side<select id="kpi-side"><option value="call">Call</option><option value="put">Put</option></select></label>
       </div>
       <div class="kpi-grid">
-        <label>Closing option price (US$)<input id="kpi-close" type="number" min="0" step="any" aria-describedby="kpi-close-help"></label>
+        <label>Quote side<select id="kpi-quote-side"><option value="bid" selected>Bid</option><option value="ask">Ask</option></select></label>
+        <label>Option price (US$)<input id="kpi-close" type="number" min="0" step="any" aria-describedby="kpi-close-help"></label>
         <label>Expected KPI (forward estimate)<input id="kpi-forward" type="number" step="any" aria-describedby="kpi-forward-help"></label>
-        <label>KPI standard deviation (%)<input id="kpi-sd" type="number" step="any" min="0" aria-describedby="kpi-sd-help"></label>
+        <label><span id="kpi-sd-label">Assumed annualized IV (%)</span><input id="kpi-sd" type="number" step="any" min="0" aria-describedby="kpi-sd-help"></label>
         <label>Distribution<select id="kpi-model"><option value="normal">Normal</option><option value="lognormal" selected>Lognormal</option></select></label>
         <label>Annual discount rate (%)<input id="kpi-rate" type="number" step="any" value="4.36" required aria-describedby="kpi-rate-help"></label>
       </div>
       <p id="kpi-close-help" role="status"></p>
-      <p id="kpi-forward-help">An exchange close gives a market-implied expected KPI. To price the option using your own expected KPI, enter it and click Calculate. Clear your estimate to solve from the closing price again.</p>
-      <p id="kpi-sd-help">The default uses historical changes in the underlying KPI for either side. You can override it.</p>
+      <p id="kpi-forward-help">Review or override the option price, then click Calculate to estimate the expected KPI. To price the option using your own expected KPI, enter it and click Calculate. Clear your estimate to solve from the option price again.</p>
+      <p id="kpi-sd-help">Enter an assumed annualized lognormal IV. Option-chain IV can be used as an assumption.</p>
       <p id="kpi-rate-help">RiskSnap default: 4.36% annual, based on the November 24, 2026 <a href="https://fred.stlouisfed.org/series/DGS3MO">3-month U.S. Treasury yield</a>.</p>
       <button type="submit">Calculate</button>
       <div id="kpi-result" role="status" aria-live="polite"></div>
@@ -139,6 +140,7 @@ body > nav > ul > li.dropdown > button.dropbtn { color:#0000ff !important; backg
         <dl>
           <dt>Days to expiry</dt><dd id="kpi-days"></dd>
           <dt>Expiry time (model)</dt><dd>4:00 p.m. Eastern</dd>
+          <dt>Volume for selected option</dt><dd id="kpi-volume"></dd>
           <dt>Company</dt><dd id="kpi-company"></dd>
           <dt>Cboe call symbol</dt><dd id="kpi-call-symbol"></dd>
           <dt>Cboe put symbol</dt><dd id="kpi-put-symbol"></dd>
@@ -152,7 +154,15 @@ body > nav > ul > li.dropdown > button.dropbtn { color:#0000ff !important; backg
       </div>
     <details>
       <summary>Pricing assumptions</summary>
-      <p>The normal model uses the expected KPI as its mean and allows negative outcomes. The lognormal model requires a positive mean and matches the entered standard deviation. Its call and put probabilities use N(d₂) and N(−d₂), respectively, for positive strikes. Both models multiply the probability by the discounted US$1 payout.</p>
+      <h3>Lognormal forward from a binary option quote</h3>
+      <p>For a US$1 payout, let <var>q</var> be the option price in dollars, <var>K</var> the strike, <var>r</var> the annual discount rate as a decimal, <var>T</var> days to expiry divided by 365, and <var>σ</var> the assumed annualized IV as a decimal.</p>
+      <ol>
+        <li>Discount factor <var>D</var> = exp(−<var>rT</var>). The selected option’s implied payout probability is <var>p</var> = <var>q</var>/<var>D</var>. It must be strictly between 0 and 1.</li>
+        <li>Let Φ<sup>−1</sup> be the inverse standard normal CDF. Set <var>z</var> = Φ<sup>−1</sup>(<var>p</var>) for a call or <var>z</var> = −Φ<sup>−1</sup>(<var>p</var>) for a put.</li>
+        <li>Set <var>x</var> = <var>σ</var>√<var>T</var>. The implied forward is <var>F</var> = <var>K</var> × exp(<var>zx</var> + <var>x</var><sup>2</sup>/2).</li>
+      </ol>
+      <p>For the KACIT 1.50 call, a $0.89 bid, 84.48% assumed annualized IV, 95 days, and a 4.36% annual discount rate imply a KPI of about 2.86. The result depends on the quote and the assumed IV. When trading is sparse, treat it as an indication from the selected price.</p>
+      <p>The normal model uses the expected KPI as its mean and allows negative outcomes. The lognormal model requires a positive mean and scales the assumed annualized volatility by the square root of time to expiry. Its call and put probabilities use N(d₂) and N(−d₂), respectively, for positive strikes. Both models multiply the probability by the discounted US$1 payout.</p>
       <p>In the normal model, when the expected KPI equals the strike, any positive standard deviation gives a 50% payout probability for each side. With positive uncertainty the models are continuous, so equality carries zero modeled probability even if the company rounds its reported figure. With zero uncertainty, an expected KPI equal to the strike pays the call. Values are model estimates based on your inputs. Market prices can reflect different assumptions and a risk premium.</p>
     </details>
   </section>
@@ -281,7 +291,7 @@ body > nav > ul > li.dropdown > button.dropbtn { color:#0000ff !important; backg
     setChoices(expiry, dates, 'Choose an expiry date');
     expiry.value = dates.find(date => date >= get('valuation').value) || dates.at(-1) || '';
     showExpiry();
-    updateClosingPrice();
+    updateOptionPrice();
   }
 
   function updatePricingInputs() {
@@ -305,7 +315,6 @@ body > nav > ul > li.dropdown > button.dropbtn { color:#0000ff !important; backg
       const errors = ratios.map(ratio => useLog ? Math.log(ratio) : ratio - 1);
       const average = errors.reduce((sum, value) => sum + value, 0) / errors.length;
       const variance = errors.reduce((sum, value) => sum + (value - average) ** 2, 0) / (errors.length - 1);
-      if (variance > 0) get('sd').value = String(Math.sqrt(variance) * 100);
       const method = useLog ? 'log changes' : 'relative changes';
       benchmark.textContent = 'Historical benchmark: ' + percent.format(Math.sqrt(variance)) +
         ' standard deviation of ' + method + ' across ' + errors.length + ' year-over-year comparisons.';
@@ -340,19 +349,30 @@ body > nav > ul > li.dropdown > button.dropbtn { color:#0000ff !important; backg
     return selectedCodes()?.[get('side').value === 'call' ? 'C' : 'P'];
   }
 
-  function updateClosingPrice() {
-    const close = listed.closingPrices?.[get('valuation').value]?.[selectedCode()];
-    const available = Number.isFinite(close) && close >= 0;
-    get('close').value = available ? String(close) : '';
+  function selectedQuote() {
+    return listed.quotes?.[get('valuation').value]?.[selectedCode()];
+  }
+
+  function updateVolume() {
+    const volume = selectedQuote()?.volume;
+    get('volume').textContent = Number.isInteger(volume) && volume >= 0 ? number.format(volume) : 'Unavailable';
+  }
+
+  function updateOptionPrice() {
+    const quoteSide = get('quote-side').value;
+    const quote = selectedQuote();
+    const optionPrice = quote?.[quoteSide];
+    const available = Number.isFinite(optionPrice) && optionPrice >= 0;
+    get('close').value = available ? String(optionPrice) : '';
     get('forward').value = '';
     forwardOverride = false;
     result.replaceChildren();
+    updateVolume();
     get('close-help').textContent = available
-      ? 'Exchange close for ' + selectedCode() + ' on ' + get('valuation').value + '.'
+      ? 'Quoted ' + quoteSide + ' for ' + selectedCode() + ' on ' + get('valuation').value + '. You can override the price.'
       : selectedCode()
-        ? 'Exchange closing price unavailable for this contract and valuation date. Enter it manually if you have it.'
+        ? 'Quoted ' + quoteSide + ' unavailable for this valuation date. Enter the price for the selected contract.'
         : 'Select an expiry, strike and available option side.';
-    if (available) calculate();
   }
 
   function updateContract() {
@@ -403,10 +423,10 @@ body > nav > ul > li.dropdown > button.dropbtn { color:#0000ff !important; backg
   function impliedForward(strike, close, discount, relativeSd, lognormal, side) {
     const probability = close / discount;
     if (!(probability > 0 && probability < 1)) {
-      return 'Enter a closing price strictly between zero and the discounted payout (' + price.format(discount) + ').';
+      return 'Enter an option price strictly between zero and the discounted payout (' + price.format(discount) + ').';
     }
     if (!(relativeSd > 0) || !Number.isFinite(relativeSd)) {
-      return 'Enter a positive KPI standard deviation to calculate an expected KPI.';
+      return 'Enter a positive ' + (lognormal ? 'assumed annualized IV' : 'KPI standard deviation') + ' to calculate an expected KPI.';
     }
     if (lognormal && strike <= 0) return 'Choose a positive strike for the lognormal model.';
     if (!lognormal && strike === 0) return 'A zero strike with percentage uncertainty does not identify a unique normal forward.';
@@ -423,16 +443,17 @@ body > nav > ul > li.dropdown > button.dropbtn { color:#0000ff !important; backg
         : (value - strike) / (Math.abs(value) * relativeSd);
       return Math.abs(normalTail(side === 'call' ? fittedZ : -fittedZ) - probability) < 1e-7;
     });
-    if (!fits.length) return 'No finite expected KPI fits this closing price and standard deviation under the selected model.';
+    if (!fits.length) return 'No finite expected KPI fits this option price and standard deviation under the selected model.';
     if (fits.length === 1) get('forward').value = String(fits[0]);
-    return 'Market-implied expected KPI: ' + fits.map(value => number.format(value)).join(' or ') +
-      (fits.length > 1 ? ' (two solutions)' : '') + ' · Matched closing price: ' + price.format(close);
+    return 'Implied KPI at selected quote: ' + fits.map(value => number.format(value)).join(' or ') +
+      (fits.length > 1 ? ' (two solutions)' : '') + ' · Option price used: ' + price.format(close) +
+      (lognormal ? ' · Assumed annualized IV: ' + percent.format(get('sd').valueAsNumber / 100) : '');
   }
 
   function impliedVolatility(strike, forward, close, discount, days, lognormal, side) {
     const probability = close / discount;
     if (probability <= 0 || probability >= 1) {
-      return 'Implied volatility unavailable. The closing price must be between zero and the discounted payout.';
+      return 'Implied volatility unavailable. The option price must be between zero and the discounted payout.';
     }
     const z = optionQuantile(probability, side);
     const yearFraction = days / 365;
@@ -471,8 +492,7 @@ body > nav > ul > li.dropdown > button.dropbtn { color:#0000ff !important; backg
     }
     const strike = Number(get('listed-strike').value);
     const forward = get('forward').valueAsNumber;
-    const sdPercent = get('sd').valueAsNumber;
-    const sd = Math.abs(forward) * (sdPercent / 100);
+    const volatility = get('sd').valueAsNumber / 100;
     const days = daysToExpiry();
     if (!Number.isFinite(days) || days <= 0) {
       result.textContent = 'Expiry must be after 4:00 p.m. Eastern on the Valuation Date.';
@@ -485,15 +505,17 @@ body > nav > ul > li.dropdown > button.dropbtn { color:#0000ff !important; backg
       return;
     }
     const lognormal = get('model').value === 'lognormal';
+    const relativeSd = lognormal ? Math.sqrt(Math.expm1(volatility ** 2 * days / 365)) : volatility;
+    const sd = Math.abs(forward) * relativeSd;
     const close = get('close').valueAsNumber;
     if (!forwardOverride) {
       get('forward').value = '';
       result.textContent = Number.isFinite(close)
-        ? impliedForward(strike, close, discount, sdPercent / 100, lognormal, get('side').value)
-        : 'Enter the exchange closing price to estimate the expected KPI.';
+        ? impliedForward(strike, close, discount, relativeSd, lognormal, get('side').value)
+        : 'Enter an option price to estimate the expected KPI.';
       return;
     }
-    if (sdPercent > 0 && (sd === 0 || !Number.isFinite(sd))) {
+    if (volatility > 0 && (sd === 0 || !Number.isFinite(sd))) {
       result.textContent = forward === 0
         ? 'A percentage standard deviation requires a nonzero expected KPI.'
         : 'Enter an expected KPI and standard deviation within a calculable range.';
@@ -503,14 +525,14 @@ body > nav > ul > li.dropdown > button.dropbtn { color:#0000ff !important; backg
       result.textContent = 'Enter a positive expected KPI for the lognormal model, or choose the normal model.';
       return;
     }
-    if (!Number.isFinite(sdPercent) && !Number.isFinite(close)) {
-      result.textContent = 'Enter a KPI standard deviation, a closing option price, or both.';
+    if (!Number.isFinite(volatility) && !Number.isFinite(close)) {
+      result.textContent = 'Enter a KPI standard deviation, an option price, or both.';
       return;
     }
     const iv = Number.isFinite(close)
       ? impliedVolatility(strike, forward, close, discount, days, lognormal, get('side').value)
       : '';
-    if (!Number.isFinite(sdPercent)) {
+    if (!Number.isFinite(volatility)) {
       result.textContent = iv;
       return;
     }
@@ -550,15 +572,25 @@ body > nav > ul > li.dropdown > button.dropbtn { color:#0000ff !important; backg
     forwardOverride = get('forward').value !== '';
   });
   get('close').addEventListener('change', () => {
-    get('close-help').textContent = 'Using the entered closing price.';
-    if (!forwardOverride && get('close').value !== '' && form.checkValidity()) calculate();
+    if (get('close').value !== '') get('close-help').textContent = 'Using the entered option price.';
+    if (!forwardOverride) get('forward').value = '';
   });
   get('valuation').addEventListener('change', () => {
     updatePricingInputs();
     updateContract();
-    updateClosingPrice();
+    updateOptionPrice();
   });
-  get('side').addEventListener('change', updateClosingPrice);
+  get('model').addEventListener('change', () => {
+    const lognormal = get('model').value === 'lognormal';
+    get('sd').value = '';
+    if (!forwardOverride) get('forward').value = '';
+    get('sd-label').textContent = lognormal ? 'Assumed annualized IV (%)' : 'KPI standard deviation (%)';
+    get('sd-help').textContent = lognormal
+      ? 'Enter an assumed annualized lognormal IV. Option-chain IV can be used as an assumption.'
+      : 'Enter the standard deviation for this release as a percentage of the expected KPI’s magnitude.';
+  });
+  get('side').addEventListener('change', updateOptionPrice);
+  get('quote-side').addEventListener('change', updateOptionPrice);
   for (const symbol of Object.keys(series).sort()) metric.add(new Option(symbol, symbol));
   metric.value = 'KACIT';
   get('valuation').value = new Intl.DateTimeFormat('en-CA', {
@@ -567,11 +599,11 @@ body > nav > ul > li.dropdown > button.dropbtn { color:#0000ff !important; backg
   get('listed-expiry').addEventListener('change', () => {
     get('listed-strike').value = '';
     showExpiry();
-    updateClosingPrice();
+    updateOptionPrice();
   });
   get('listed-strike').addEventListener('change', () => {
     updateContract();
-    updateClosingPrice();
+    updateOptionPrice();
   });
   metric.addEventListener('change', showMetric);
   showMetric();
@@ -584,6 +616,7 @@ body > nav > ul > li.dropdown > button.dropbtn { color:#0000ff !important; backg
       const latest = await response.json();
       if (!latest.contracts || !latest.reference || !/^\d{4}-\d{2}-\d{2}$/.test(latest.sourceDate)
           || latest.sourceDate < '2026-11-27') return;
+      const previousCode = selectedCode();
       listed = latest;
       for (const [symbol, expiries] of Object.entries(listed.reference)) {
         if (Object.hasOwn(series, symbol)) continue;
@@ -600,9 +633,10 @@ body > nav > ul > li.dropdown > button.dropbtn { color:#0000ff !important; backg
       expiry.value = dates.includes(previousExpiry) ? previousExpiry
         : dates.find(date => date >= get('valuation').value) || dates.at(-1) || '';
       showExpiry();
-      const hasClose = Number.isFinite(latest.closingPrices?.[get('valuation').value]?.[selectedCode()]);
+      const hasQuote = Number.isFinite(selectedQuote()?.[get('quote-side').value]);
       if (expiry.value !== previousExpiry || get('listed-strike').value !== previousStrike ||
-          (hasClose && get('close').value === '')) updateClosingPrice();
+          selectedCode() !== previousCode || (hasQuote && get('close').value === '')) updateOptionPrice();
+      else updateVolume();
     } catch {
       // The bundled snapshot stays available when the service is unreachable.
     }
