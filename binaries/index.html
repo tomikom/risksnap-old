@@ -129,23 +129,25 @@ body > nav > ul > li.dropdown > button.dropbtn { color:#0000ff !important; backg
         <label>Distribution<select id="kpi-model"><option value="normal">Normal</option><option value="lognormal" selected>Lognormal</option></select></label>
         <label>Annual discount rate (%) · RiskSnap<input id="kpi-rate" type="number" step="any" value="4.36" required aria-describedby="kpi-rate-help"></label>
       </div>
-      <p id="kpi-valuation-status"></p>
-      <p id="kpi-close-help" role="status"></p>
-      <p id="kpi-forward-help">Load fills the quote inputs and estimates the KPI. Edit the inputs and click Calculate to reprice. Clear the expected KPI to infer it from an edited quote price.</p>
-      <p id="kpi-sd-help">Enter an assumed annualized lognormal IV. Option-chain IV can be used as an assumption.</p>
-      <p id="kpi-rate-help">RiskSnap default: 4.36% annual, based on the November 24, 2026 <a href="https://fred.stlouisfed.org/series/DGS3MO">3-month U.S. Treasury yield</a>.</p>
       <div class="kpi-grid">
-        <div id="kpi-result" role="status" aria-live="polite"></div>
         <label>Expected KPI (forward estimate)<input id="kpi-forward" placeholder="n/a" type="number" step="any" aria-describedby="kpi-forward-help"></label>
+        <div class="kpi-volume-field"><strong>Volume (contracts)</strong><output id="kpi-volume" aria-live="polite">n/a</output></div>
         <div><button type="submit">Calculate</button></div>
         <label>Calculated option price (US$)<input id="kpi-reprice" placeholder="n/a" type="text" readonly></label>
+      </div>
+      <div id="kpi-result" role="status" aria-live="polite"></div>
+      <div class="kpi-notes">
+        <p id="kpi-valuation-status"></p>
+        <p id="kpi-close-help" role="status"></p>
+        <p id="kpi-forward-help">Load fills the quote inputs and estimates the KPI. Edit the inputs and click Calculate to reprice. Clear the expected KPI to infer it from an edited quote price.</p>
+        <p id="kpi-sd-help">Enter an assumed annualized lognormal IV. Option-chain IV can be used as an assumption.</p>
+        <p id="kpi-rate-help">RiskSnap default: 4.36% annual, based on the November 24, 2026 <a href="https://fred.stlouisfed.org/series/DGS3MO">3-month U.S. Treasury yield</a>.</p>
       </div>
     </form>
       <div class="kpi-contract" aria-live="polite">
         <dl>
           <dt>Days to expiry</dt><dd id="kpi-days"></dd>
           <dt>Expiry time (model)</dt><dd>4:00 p.m. Eastern</dd>
-          <dt>Volume for selected option</dt><dd id="kpi-volume"></dd>
           <dt>Company</dt><dd id="kpi-company"></dd>
           <dt>Cboe call symbol</dt><dd id="kpi-call-symbol"></dd>
           <dt>Cboe put symbol</dt><dd id="kpi-put-symbol"></dd>
@@ -222,6 +224,10 @@ body > nav > ul > li.dropdown > button.dropbtn { color:#0000ff !important; backg
 .kpi-grid label{min-width:0;font-weight:600}
 .kpi-grid select,.kpi-grid input{display:block;box-sizing:border-box;width:100%;min-height:44px;margin-top:5px;padding:7px;border:1px solid #7996ab;border-radius:4px;color:#173248;background:white;font:inherit;font-weight:400}
 #kpi-form button{padding:10px 16px;border:0;border-radius:4px;color:white;background:#17496c;font:inherit;cursor:pointer}
+.kpi-notes{font-size:.85rem;line-height:1.4;margin-top:12px}
+.kpi-notes p{margin:6px 0}
+.kpi-notes p:empty{display:none}
+.kpi-volume-field output{display:block;margin-top:8px}
 #kpi-result:not(:empty){white-space:pre-line;margin:14px 0;padding:12px;border:1px solid #7996ab;background:#fff;border-radius:4px}
 .kpi-card details{margin-top:14px}
 .kpi-card summary{cursor:pointer}
