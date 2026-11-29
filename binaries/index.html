@@ -134,6 +134,7 @@ body > nav > ul > li.dropdown > button.dropbtn { color:#0000ff !important; backg
       <p id="kpi-sd-help">Enter an assumed annualized lognormal IV. Option-chain IV can be used as an assumption.</p>
       <p id="kpi-rate-help">RiskSnap default: 4.36% annual, based on the November 24, 2026 <a href="https://fred.stlouisfed.org/series/DGS3MO">3-month U.S. Treasury yield</a>.</p>
       <button type="submit">Calculate</button>
+      <button type="button" id="kpi-example">Load KACIT example</button>
       <div id="kpi-result" role="status" aria-live="polite"></div>
     </form>
       <div class="kpi-contract" aria-live="polite">
@@ -269,6 +270,7 @@ body > nav > ul > li.dropdown > button.dropbtn { color:#0000ff !important; backg
 
   let historyRows = [];
   let forwardOverride = false;
+  let quoteIvFilled = false;
 
   function showMetric() {
     const symbol = metric.value;
@@ -359,6 +361,8 @@ body > nav > ul > li.dropdown > button.dropbtn { color:#0000ff !important; backg
   }
 
   function updateOptionPrice() {
+    if (quoteIvFilled) get('sd').value = '';
+    quoteIvFilled = false;
     const quoteSide = get('quote-side').value;
     const quote = selectedQuote();
     const optionPrice = quote?.[quoteSide];
@@ -373,6 +377,12 @@ body > nav > ul > li.dropdown > button.dropbtn { color:#0000ff !important; backg
       : selectedCode()
         ? 'Quoted ' + quoteSide + ' unavailable for this valuation date. Enter the price for the selected contract.'
         : 'Select an expiry, strike and available option side.';
+    if (available && get('model').value === 'lognormal' &&
+        Number.isFinite(quote.annualizedIvPct) && quote.annualizedIvPct > 0) {
+      get('sd').value = String(quote.annualizedIvPct);
+      quoteIvFilled = true;
+      calculate();
+    }
   }
 
   function updateContract() {
@@ -568,6 +578,7 @@ body > nav > ul > li.dropdown > button.dropbtn { color:#0000ff !important; backg
     addRow(get('catalog'), [name + ' (' + ticker + ')', series[symbol].label, symbol]);
   }
   form.addEventListener('input', () => result.replaceChildren());
+  get('sd').addEventListener('input', () => { quoteIvFilled = false; });
   get('forward').addEventListener('input', () => {
     forwardOverride = get('forward').value !== '';
   });
@@ -604,6 +615,27 @@ body > nav > ul > li.dropdown > button.dropbtn { color:#0000ff !important; backg
   get('listed-strike').addEventListener('change', () => {
     updateContract();
     updateOptionPrice();
+  });
+  get('example').addEventListener('click', () => {
+    metric.value = 'KACIT';
+    get('valuation').value = '2026-11-27';
+    get('model').value = 'lognormal';
+    get('model').dispatchEvent(new Event('change'));
+    get('side').value = 'call';
+    get('quote-side').value = 'bid';
+    showMetric();
+    get('listed-expiry').value = '2027-03-02';
+    showExpiry();
+    get('listed-strike').value = '1.5';
+    updateContract();
+    updateOptionPrice();
+    get('rate').value = '4.36';
+    get('close').value = '0.89';
+    get('sd').value = '84.48';
+    quoteIvFilled = true;
+    get('close-help').textContent = 'Illustrative KACIT inputs from the option-chain screenshot. Quote timestamp unverified.';
+    get('volume').textContent = '0 (example)';
+    calculate();
   });
   metric.addEventListener('change', showMetric);
   showMetric();
