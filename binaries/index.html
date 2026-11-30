@@ -186,7 +186,7 @@ body > nav > ul > li.dropdown > button.dropbtn { color:#0000ff !important; backg
         <tbody id="kpi-history"></tbody>
       </table>
     </div>
-    <p>Pre-listing history snapshot from November 26, 2026. KACIT 2026 updates are from Citi’s <a href="https://www.citigroup.com/rcs/citigpa/storage/public/Earnings/Q12026/2026prqtr1rslt.pdf">Q1</a>, <a href="https://www.citigroup.com/rcs/citigpa/storage/public/Earnings/Q22026/2026prqtr2rslt.pdf">Q2</a> and <a href="https://www.citigroup.com/rcs/citigpa/storage/public/Earnings/Q32026/2026prqtr3rslt.pdf">Q3 earnings releases</a>. Series and official settlement snapshots from November 28, 2026. Cboe’s settlement file supplies expiry dates and does not publish exact settlement times. <a href="https://www.cboe.com/markets/us/options/market-statistics/product-data/kpi-settlement-values/">Cboe KPI history and settlement data</a></p>
+    <p>Pre-listing history snapshot from November 26, 2026. KACIT 2026 updates are from Citi’s <a href="https://www.citigroup.com/rcs/citigpa/storage/public/Earnings/Q12026/2026prqtr1rslt.pdf">Q1</a>, <a href="https://www.citigroup.com/rcs/citigpa/storage/public/Earnings/Q22026/2026prqtr2rslt.pdf">Q2</a> and <a href="https://www.citigroup.com/rcs/citigpa/storage/public/Earnings/Q32026/2026prqtr3rslt.pdf">Q3 earnings releases</a>. New KACIT history can also come from Citi’s quarterly SEC filings and Cboe’s official settlements. Series and official settlement snapshots from November 28, 2026. Cboe’s settlement file supplies expiry dates and does not publish exact settlement times. <a href="https://www.cboe.com/markets/us/options/market-statistics/product-data/kpi-settlement-values/">Cboe KPI history and settlement data</a></p>
   </section>
 
   <section class="kpi-card" aria-labelledby="companies-title">
@@ -267,7 +267,8 @@ body > nav > ul > li.dropdown > button.dropbtn { color:#0000ff !important; backg
   let listed = JSON.parse(document.getElementById("kpi-listed-data").textContent);
   const series = JSON.parse(document.getElementById('kpi-data').textContent);
   const get = id => document.getElementById('kpi-' + id);
-  const { reference, settlements } = JSON.parse(get('cboe-data').textContent);
+  const { reference } = JSON.parse(get('cboe-data').textContent);
+  let { settlements } = JSON.parse(get('cboe-data').textContent);
   const dayMs = 86400000;
   const metric = get('metric');
   const form = get('form');
@@ -287,8 +288,21 @@ body > nav > ul > li.dropdown > button.dropbtn { color:#0000ff !important; backg
 
   function showMetric() {
     const symbol = metric.value;
-    const { company, label, rows } = series[symbol];
+    const { company, label } = series[symbol];
     get('history-heading').textContent = (names[company] || company) + ' · ' + label + ' · ' + symbol;
+    renderHistory();
+    updatePricingInputs();
+    const dates = Object.keys(listed.contracts[symbol] || {}).sort();
+    const expiry = get('listed-expiry');
+    setChoices(expiry, dates, 'Choose an expiry date');
+    expiry.value = dates.find(date => date >= get('valuation').value) || dates.at(-1) || '';
+    showExpiry();
+    updateOptionPrice();
+  }
+
+  function renderHistory() {
+    const symbol = metric.value;
+    const { rows } = series[symbol];
     const history = get('history');
     history.replaceChildren();
     const official = settlements.filter(item => item.symbol === symbol);
@@ -305,13 +319,7 @@ body > nav > ul > li.dropdown > button.dropbtn { color:#0000ff !important; backg
     for (const [period, date, value, type] of historyRows) {
       addRow(history, [period, date, number.format(value), type]);
     }
-    updatePricingInputs();
-    const dates = Object.keys(listed.contracts[symbol] || {}).sort();
-    const expiry = get('listed-expiry');
-    setChoices(expiry, dates, 'Choose an expiry date');
-    expiry.value = dates.find(date => date >= get('valuation').value) || dates.at(-1) || '';
-    showExpiry();
-    updateOptionPrice();
+
   }
 
   function updatePricingInputs() {
@@ -731,7 +739,49 @@ body > nav > ul > li.dropdown > button.dropbtn { color:#0000ff !important; backg
     }
   }
 
+  async function loadHistory() {
+    try {
+      const response = await fetch('https://surface-203178530029.northamerica-northeast2.run.app/kpi_history',
+        { signal: AbortSignal.timeout(20000) });
+      if (!response.ok) return;
+      const latest = await response.json();
+      const citiRows = series.KACIT.rows;
+      let changed = false;
+      const periods = new Set(citiRows.map(([period]) => period));
+      const newest = [...periods].sort().at(-1);
+      for (const row of latest.citiEps || []) {
+        const [period, date, value] = row;
+        if (!/^\d{4}Q[1-4]$/.test(period) || period <= newest || periods.has(period) ||
+            !/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(value)) continue;
+        citiRows.push(row);
+        periods.add(period);
+        changed = true;
+      }
+      const byExpiry = new Map(settlements.map(item => [
+        item.symbol + '/' + item.expiration_date, item
+      ]));
+      for (const item of latest.settlements || []) {
+        if (item.symbol !== 'KACIT' || !/^\d{4}-\d{2}-\d{2}$/.test(item.expiration_date) ||
+            !/^\d{4}Q[1-4]$/.test(item.reporting_period) || !Number.isFinite(item.settlement)) continue;
+        byExpiry.set(item.symbol + '/' + item.expiration_date, item);
+        changed = true;
+      }
+      if (!changed) return;
+      settlements = [...byExpiry.values()];
+      if (metric.value === 'KACIT') {
+        const assumedSd = get('sd').value;
+        renderHistory();
+        updatePricingInputs();
+        get('sd').value = assumedSd;
+        updateContract();
+      }
+    } catch {
+      // Keep the embedded history available if live data cannot be loaded.
+    }
+  }
+
   loadListings();
+  loadHistory();
 })();
 </script>
 </div><!-- page-content -->
