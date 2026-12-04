@@ -1070,7 +1070,7 @@ document.getElementById("portfolioCsvFile").addEventListener("change", async eve
     if (!writeSavedPortfolios(portfolios)) return;
     refreshSavedPortfolioList(name);
     document.getElementById("portfolioName").value = name;
-    setPortfolioStorageStatus(`Imported “${name}”. Click Load to open it.`);
+    loadPortfolio();
   } catch (error) {
     setPortfolioStorageStatus(`CSV import failed: ${error.message}`);
   } finally { input.value = ""; }
