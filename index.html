@@ -2550,11 +2550,11 @@ async function rsReadKospiPerp() {
     svg.appendChild(svgNode("path", { d: clean.map((row, index) => `${index ? "L" : "M"}${x(index).toFixed(2)},${y(row.price).toFixed(2)}`).join(" "), class: "rs-chart-line" }));
     const last = clean[clean.length - 1];
     if (last.latest) {
-      svg.appendChild(svgNode("circle", { cx: x(clean.length - 1), cy: y(last.price), r: 4, fill: "#3A5FCD" }));
+      svg.appendChild(svgNode("circle", { cx: x(clean.length - 1), cy: y(last.price), r: 5, fill: "#3A5FCD", stroke: "#fff", "stroke-width": 1.5 }));
     }
     const hoverLine = svgNode("line", { x1: 0, y1: margin.top, x2: 0, y2: height - margin.bottom, class: "rs-chart-hover-line", visibility: "hidden" });
     const hoverPoint = svgNode("circle", { cx: 0, cy: 0, r: 4, class: "rs-chart-hover-point", visibility: "hidden" });
-    const overlay = svgNode("rect", { x: margin.left, y: margin.top, width: iw, height: ih, class: "rs-chart-overlay" });
+    const overlay = svgNode("rect", { x: margin.left, y: margin.top, width: iw + (last.latest ? margin.right : 0), height: ih, class: "rs-chart-overlay" });
     svg.appendChild(hoverLine); svg.appendChild(hoverPoint); svg.appendChild(overlay);
     const tip = document.createElement("div"); tip.className = "rs-chart-tooltip";
     overlay.addEventListener("mousemove", event => {
@@ -2634,20 +2634,25 @@ async function rsReadKospiPerp() {
       if (request !== chartRequest) return;
       rows = rows.map(row => ({ ...row }));
       const price = Number(quote && quote.prices && quote.prices[symbol]);
-      let latestAdded = false;
+      let latestQuote = null;
       if (Number.isFinite(price) && price > 0) {
         const stamp = new Date(quote.timestamp || Date.now());
         const quoteDate = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).format(stamp);
         const lastDate = rows.reduce((last, row) => { const date = String(row.date || row.Date || "").slice(0,10); return date > last ? date : last; }, "");
         if (quoteDate >= lastDate) {
           // Preserve the historical close, even when the quote is retrieved on the same date.
-          rows.push({ date: quoteDate, price, latest: true });
-          latestAdded = true;
+          latestQuote = { date: quoteDate, price, latest: true };
+          rows.push(latestQuote);
         }
       }
       const ok = draw(rows, name);
       const clean = (rows || []).filter(row => row && (row.date || row.Date) && Number.isFinite(Number(row.price ?? row.value ?? row.Breakeven10Y)));
-      status.textContent = ok && clean.length ? `${dateLabel(clean[0].date || clean[0].Date)} to ${dateLabel(clean[clean.length - 1].date || clean[clean.length - 1].Date)} · ${clean.length - (latestAdded ? 1 : 0)} EOD observations${latestAdded ? " + latest available quote (retrieved today)" : (!isBreakeven ? " · latest quote unavailable" : "")}` : "No usable history returned.";
+      const quoteSummary = latestQuote
+        ? ` · Latest available quote ${latestQuote.price.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} (retrieved ${dateLabel(latestQuote.date)})`
+        : (isBreakeven ? "" : " · latest quote unavailable");
+      status.textContent = ok && clean.length
+        ? `${dateLabel(clean[0].date || clean[0].Date)} to ${dateLabel(clean[clean.length - 1].date || clean[clean.length - 1].Date)} · ${clean.length - (latestQuote ? 1 : 0)} EOD observations${quoteSummary}`
+        : "No usable history returned.";
     } catch (error) {
       if (request !== chartRequest) return;
       status.textContent = `Chart unavailable: ${error.message}`;
