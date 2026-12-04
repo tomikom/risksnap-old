@@ -1,5 +1,6 @@
 ---
 layout: options-template
+title: "Options & Strategies with 0DTE"
 ---
 
 <div class="text-section">
@@ -202,6 +203,8 @@ input.rs-time-to-expiry[readonly] {
 <div id="rsDestinationStatus" role="status" style="margin-top:6px"></div></div>
 <span id="OptionPricer"></span>
 <h3 style="background-color:#1E90FF;color:white;">💲&nbsp; Online Black-Scholes Option Pricer</h3>
+<p><strong>0DTE (zero days to expiry)</strong> options expire on the same trading day. They trade on exchanges such as Cboe, which offers same-day expirations on S&amp;P 500 index options. Select <strong>0DTE</strong> in the pricer or strategy calculator and enter the valuation time and expiry time in Eastern Time (ET).</p>
+<p><a href="https://www.cboe.com/tradable-products/0dte/">Cboe 0DTE overview</a></p>
 <div id="rsPortfolioOptionStatus" role="status" style="margin:8px 0;color:#173b64;"></div>
 <!--<p class="rs-strategy-link-note">
   For strategy calculators refer to:
@@ -301,9 +304,19 @@ let rsTransferredOption = null;
 async function rsCopyToPricer2() {
   clearTimeout(rsCodeTimers.p2);
   ++rsMarketGenerations.p2; // Ignore a previous code lookup still in progress for Pricer 2.
+  const sourceExpiry = document.getElementById("p1_expiry_date");
+  const targetExpiry = document.getElementById("p2_expiry_date");
+  targetExpiry.disabled = false;
   for (const field of ["code", "spot", "strike", "vol", "rate", "trade_date",
     "expiry_date", "dividend", "type", "contracts"]) {
     document.getElementById("p2_" + field).value = document.getElementById("p1_" + field).value;
+  }
+  if (sourceExpiry.disabled) targetExpiry.value = sourceExpiry.dataset.previousExpiry;
+  for (const field of ["0dte", "valuation_et", "expiry_et"]) {
+    const source = document.getElementById("p1_" + field);
+    const target = document.getElementById("p2_" + field);
+    if (field === "0dte") target.checked = source.checked;
+    else target.value = source.value;
   }
   rsUpdateTimeToExpiry("p2");
   rsUpdateMoneyness("p2");
@@ -318,7 +331,8 @@ async function priceOption(prefix) {
   const strike = document.getElementById(prefix + "_strike").value;
   const vol = document.getElementById(prefix + "_vol").value;
   const rate = document.getElementById(prefix + "_rate").value;
-  const time = document.getElementById(prefix + "_time").value;
+  const timeInput = document.getElementById(prefix + "_time");
+  const time = timeInput.value;
   const dividend = document.getElementById(prefix + "_dividend").value;
   const type = document.getElementById(prefix + "_type").value;
 
@@ -330,7 +344,7 @@ async function priceOption(prefix) {
 
   if (!time || Number(time) <= 0) {
     document.getElementById(prefix + "_result").innerHTML =
-      "Please select an Expiry Date after the Trade Date.";
+      timeInput.dataset.expiryError || "Please select an Expiry Date after the Trade Date.";
     return;
   }
 
@@ -385,15 +399,50 @@ function rsUpdateTimeToExpiry(prefix) {
   const tradeInput = document.getElementById(prefix + "_trade_date");
   const expiryInput = document.getElementById(prefix + "_expiry_date");
   const timeInput = document.getElementById(prefix + "_time");
-  if (!tradeInput || !expiryInput || !timeInput || !tradeInput.value || !expiryInput.value) return;
+  if (!tradeInput || !expiryInput || !timeInput) return;
+  timeInput.value = "";
+  timeInput.dataset.expiryError = "";
+  const mode = document.getElementById(prefix + "_0dte");
+  if (mode) {
+    const valuation = document.getElementById(prefix + "_valuation_et");
+    const cutoff = document.getElementById(prefix + "_expiry_et");
+    const remaining = document.getElementById(prefix + "_remaining");
+    document.getElementById(prefix + "_et_fields").hidden = !mode.checked;
+    if (mode.checked) {
+      if (!expiryInput.disabled) expiryInput.dataset.previousExpiry = expiryInput.value;
+      expiryInput.disabled = true;
+      expiryInput.value = tradeInput.value;
+      const minutes = value => {
+        const [hours, mins] = value.split(":").map(Number);
+        return value ? hours * 60 + mins : NaN;
+      };
+      const difference = minutes(cutoff.value) - minutes(valuation.value);
+      remaining.textContent = "";
+      if (!tradeInput.value || !Number.isFinite(difference)) {
+        timeInput.dataset.expiryError = "Enter the valuation date and both ET times.";
+      } else if (difference <= 0) {
+        remaining.textContent = "0 h 0 min remaining";
+        timeInput.dataset.expiryError = "The option has reached its expiration time. Set valuation time before expiration to calculate a price.";
+      } else {
+        timeInput.value = String(difference / (365 * 24 * 60));
+        remaining.textContent = Math.floor(difference / 60) + " h " + difference % 60 + " min remaining";
+      }
+      return;
+    }
+    if (expiryInput.disabled) {
+      expiryInput.disabled = false;
+      expiryInput.value = expiryInput.dataset.previousExpiry || expiryInput.value;
+    }
+  }
+  if (!tradeInput.value || !expiryInput.value) return;
 
   const days = (rsDateAtUTC(expiryInput.value) - rsDateAtUTC(tradeInput.value)) / 86400000;
   if (days < 0) {
     timeInput.value = "";
-    timeInput.setCustomValidity("Expiry Date must be on or after Trade Date.");
+    timeInput.dataset.expiryError = "Expiry Date must be on or after Trade Date.";
   } else {
     timeInput.value = (days / 365).toFixed(6);
-    timeInput.setCustomValidity("");
+    timeInput.dataset.expiryError = "";
   }
 }
 
@@ -428,6 +477,32 @@ function rsAddDateFields(timeInput) {
 
   document.getElementById(tradeId).addEventListener("change", function() { rsUpdateTimeToExpiry(prefix); });
   document.getElementById(expiryId).addEventListener("change", function() { rsUpdateTimeToExpiry(prefix); });
+  if (/^(p[12]|s(?:[1-9]|1[0-8]))$/.test(prefix)) {
+    const clock = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "America/New_York", hour: "2-digit", minute: "2-digit", hourCycle: "h23"
+    });
+    timeLabel.insertAdjacentHTML("beforebegin", `
+      <label for="${prefix}_0dte">0DTE (same-day expiry)</label>
+      <input type="checkbox" id="${prefix}_0dte">
+      <div id="${prefix}_et_fields" hidden style="grid-column:1 / -1">
+        <label for="${prefix}_valuation_et">Valuation time (ET)</label>
+        <input type="time" id="${prefix}_valuation_et" value="${clock.format(today)}">
+        <label for="${prefix}_expiry_et">Expiration time (ET)</label>
+        <input type="time" id="${prefix}_expiry_et" value="16:00">
+        <output id="${prefix}_remaining" style="display:block" aria-live="polite"></output>
+      </div>`);
+    ["0dte", "valuation_et", "expiry_et"].forEach(field => {
+      document.getElementById(prefix + "_" + field).addEventListener("input", () => {
+        if (field === "0dte" && document.getElementById(prefix + "_0dte").checked) {
+          document.getElementById(prefix + "_valuation_et").value = clock.format(new Date());
+        }
+        rsUpdateTimeToExpiry(prefix);
+        if (prefix === "s1") rsSyncBullPanels();
+        else if (prefix.startsWith("s")) rsTwoSync(prefix);
+        else document.getElementById(prefix + "_result").textContent = "";
+      });
+    });
+  }
   rsUpdateTimeToExpiry(prefix);
 }
 
@@ -891,7 +966,7 @@ function rsSignedPremium(price, qty, shares) {
 function rsValidatedTime(prefix) {
   const value = Number(document.getElementById(prefix + "_time").value);
   if (!isFinite(value) || value <= 0) {
-    throw new Error("Please select an Expiry Date after the Trade Date.");
+    throw new Error(document.getElementById(prefix + "_time").dataset.expiryError || "Please select an Expiry Date after the Trade Date.");
   }
   return value;
 }
