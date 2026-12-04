@@ -221,7 +221,7 @@ Changes:
             <td>—</td>
             <td class="portfolio-number-neutral" id="portfolioTotalEodValue">—</td>
             <td class="portfolio-number-neutral" id="portfolioTotalMarketValue">—</td>
-            <td id="portfolioTotalChange">—</td>
+            <td id="portfolioTotalChange" class="portfolio-change-amount">—</td>
             <td id="portfolioTotalChangePct">—</td><td id="portfolioTotalBookValues">—</td><td>—</td><td id="portfolioTotalInitialMargin">—</td><td id="portfolioTotalToDate">—</td><td id="portfolioTotalToDatePct">—</td>
             <td colspan="6"></td>
           </tr>
@@ -541,6 +541,11 @@ h1 { color: white; text-align: center; background-color: #3A5FCD; }
 .matrix-portfolio-summary { margin:3px 0 5px; font-size:12px; font-weight:600; color:#333; white-space:normal; }
 .portfolio-table-wrap { overflow-x:auto; }
 
+.portfolio-change-amount { font-weight:700; }
+.portfolio-change-amount.is-negative { color:#b3261e; }
+.portfolio-table tfoot #portfolioTotalBookValues,
+.holding-book-value,
+.option-field[data-field="bookValue"] { font-weight:400; }
 .portfolio-mobile-toggle { display:none; }
 @media (max-width: 800px) {
   .portfolio-panel, .portfolio-options-panel { min-width:0; }
@@ -1024,6 +1029,7 @@ function updateMatrixHistoryTitle() {
 updateMatrixHistoryTitle();
 
 document.getElementById("corrPeriod").addEventListener("change", () => {
+  updateMobilePortfolioStatsLabels();
   updateMatrixHistoryTitle();
   saveCurrentSettings();
   updateSaveDefaultsState();
@@ -1342,6 +1348,7 @@ function getCurrentSettings() {
 function applySettings(settings) {
   const s = settings || FACTORY_DEFAULTS;
   document.getElementById("corrPeriod").value = s.period || FACTORY_DEFAULTS.period;
+  updateMobilePortfolioStatsLabels();
 
   const fxSet = new Set(s.fx || []);
   document.querySelectorAll(".fx-check").forEach(cb => cb.checked = fxSet.has(cb.value));
@@ -3834,6 +3841,13 @@ function colourPortfolioNumbers(elements) {
 }
 
 
+function updateMobilePortfolioStatsLabels(buttons = document.querySelectorAll(".portfolio-mobile-toggle button")) {
+  const period = document.getElementById("corrPeriod").value;
+  buttons.forEach(button => {
+    button.textContent = `Other stats (${period} obs)`;
+  });
+}
+
 // Use the existing cells and controls in both layouts, including editable book values.
 function prepareMobilePortfolioRow(row, key) {
   const table = row.closest("table");
@@ -3856,11 +3870,11 @@ function prepareMobilePortfolioRow(row, key) {
   const button = document.createElement("button");
   button.type = "button";
   toggleCell.appendChild(button);
+  updateMobilePortfolioStatsLabels([button]);
   const update = () => {
     const expanded = table.mobileExpandedRows.has(key);
     row.classList.toggle("portfolio-mobile-expanded", expanded);
     button.setAttribute("aria-expanded", String(expanded));
-    button.textContent = expanded ? "Hide Book Value and details" : "Show Book Value and details";
   };
   table.mobileExpandedRows ??= new Set();
   button.addEventListener("click", () => {
@@ -3884,7 +3898,9 @@ function renderPortfolioTable() {
     const stickySummary = document.getElementById("matrixPortfolioSummary");
     if (stickySummary) stickySummary.textContent = "";
     body.innerHTML = `<tr><td colspan="21" class="portfolio-empty">No selected securities with current prices are available.</td></tr>`;
-    document.getElementById("portfolioTotalChange").textContent = "—";
+    const totalChangeCell = document.getElementById("portfolioTotalChange");
+    totalChangeCell.textContent = "—";
+    totalChangeCell.classList.remove("is-negative", "portfolio-number-positive", "portfolio-number-negative");
     document.getElementById("portfolioTotalChangePct").textContent = "—";
     const totalValueCell = document.getElementById("portfolioTotalMarketValue");
     if (totalValueCell) totalValueCell.textContent = "—";
@@ -4008,7 +4024,7 @@ function renderPortfolioTable() {
       <td title="USD price change per share or underlying futures unit">${Number.isFinite(row.price) && eodPrice > 0 ? formatMoney(row.price - (isFuturesAsset(row.asset) ? futuresEodUnitPrice(row.asset, eodPrice) : eodPrice)) : "—"}</td>
       <td class="portfolio-number-neutral">${Number.isFinite(eodValue) ? formatMoney(eodValue) : "—"}</td>
       <td class="portfolio-number-neutral">${Number.isFinite(row.marketValue) ? formatMoney(row.marketValue) : "Enter agreed price"}</td>
-      <td>${Number.isFinite(row.marketValue) && Number.isFinite(eodValue) ? formatMoney(row.marketValue - eodValue) : "—"}</td>
+      <td class="portfolio-change-amount${row.marketValue - eodValue < 0 ? " is-negative" : ""}">${Number.isFinite(row.marketValue) && Number.isFinite(eodValue) ? formatMoney(row.marketValue - eodValue) : "—"}</td>
       <td>${Number.isFinite(row.marketValue) && Number.isFinite(eodValue) && eodValue !== 0 ? `${((row.marketValue - eodValue) / Math.abs(eodValue) * 100).toFixed(2)}%` : "—"}</td>
       <td>${futuresHolding ? '<input class="futures-book-na" type="text" value="N/A" disabled aria-label="Book Value is not applicable to futures" title="Use Futures agreed price and Futures initial margin">' : `<input class="holding-book-value" data-asset="${escapeHtml(row.asset)}" type="number" step="any" placeholder="Enter value" style="width:110px" value="${enteredBookValue(portfolioBookValues[row.asset]) ?? ""}" title="Total USD book value, adjusted as you prefer">`}</td>
       <td>${futuresHolding ? `<input class="futures-agreed-price" data-asset="${row.asset}" type="number" min="0" step="any" placeholder="Required" value="${Number(portfolioFuturesAgreedPrices[row.asset]) > 0 ? Number(portfolioFuturesAgreedPrices[row.asset]) : ""}">` : "—"}</td>
@@ -4110,7 +4126,10 @@ function renderPortfolioTable() {
   if (totalValueCell) totalValueCell.textContent = formatMoney(totalMarketValue);
   const totalEodCell = document.getElementById("portfolioTotalEodValue");
   if (totalEodCell) totalEodCell.textContent = completeEodValues ? formatMoney(totalEodValue) : "—";
-  document.getElementById("portfolioTotalChange").textContent = completeEodValues ? formatMoney(totalMarketValue - totalEodValue) : "—";
+  const totalChangeCell = document.getElementById("portfolioTotalChange");
+  const totalChange = totalMarketValue - totalEodValue;
+  totalChangeCell.textContent = completeEodValues ? formatMoney(totalChange) : "—";
+  totalChangeCell.classList.toggle("is-negative", completeEodValues && totalChange < 0);
   document.getElementById("portfolioTotalChangePct").textContent = completeEodValues && totalEodValue !== 0 ? `${((totalMarketValue - totalEodValue) / Math.abs(totalEodValue) * 100).toFixed(2)}%` : "—";
   const totalMarginCell = document.getElementById("portfolioTotalInitialMargin");
   if (totalMarginCell) {
