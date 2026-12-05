@@ -1,13 +1,8 @@
-<!DOCTYPE html>
-<html>
-	<head>
-
-	<!-- begin verification added 09 Jan 2018-->
-	<meta name="google-site-verification" content="kO9DAjiPgMvebkKvDvBeeIEj8IFRIKbyZF115wiSvyw" />
-    <meta charset="UTF-8">
-	<!-- end verification added 09 Jan 2018 -->
-		<title>RiskSnap — Market Risk Analysis</title>
-        <!-- Google tag (gtag.js) -->
+---
+layout: default-template
+title: RiskSnap — Market Risk Analysis
+---
+<!-- Google tag (gtag.js) -->
         <script async src="https://www.googletagmanager.com/gtag/js?id=G-XGN7WG3XQV"></script>
         <script>
           window.dataLayer = window.dataLayer || [];
@@ -16,96 +11,6 @@
           gtag('config', 'G-XGN7WG3XQV');
         </script>
 
-        <meta name="viewport" content="width=device-width, initial-scale=1">
-
-		<!-- link to main stylesheet -->
-        <link rel="stylesheet" href="https://use.fontawesome.com/releases/v5.5.0/css/all.css" integrity="sha384-B4dIYHKNBt8Bc12p+WXckhzcICo0wtJAoU8YZTY5qE0Id1GSseTk6S+L3BlXeVIU" crossorigin="anonymous">
-        <!-- link rel="stylesheet" type="text/css" href="http://maxcdn.bootstrapcdn.com/font-awesome/4.1.0/css/font-awesome.min.css" -->
-			<link rel="stylesheet" type="text/css" href="/css/main.css">
-			<style>
-			  nav .menufont,
-			  nav .dropbtn {
-			    font-weight: 400 !important;
-			  }
-			  /* Slightly strengthen the visible navigation row without enlarging
-			     the home icon or the Risk dropdown contents. */
-			  nav > ul > li:not(:first-child) > .menufont,
-			  nav > ul > li > .dropbtn {
-			    font-size: 17px !important;
-			    font-weight: 600 !important;
-			  }
-			  @media (max-width: 700px) {
-			    nav > ul > li:not(:first-child) > .menufont,
-			    nav > ul > li > .dropbtn {
-			      font-size: 14px !important;
-			    }
-			  }
-			</style>
-		<link rel="apple-touch-icon" href="/apple-touch-icon.png">
-	<style id="rs-home-navigation-colour">
-/* Home-page navigation, independent of the default template. */
-body > nav {
-  background: #dcecff !important;
-  border-bottom: 1px solid #abc7e7;
-}
-body > nav > ul {
-  background: transparent !important;
-}
-/* Match the Risk dropdown button to the surrounding navigation links. */
-body > nav > ul > li.dropdown > button.dropbtn {
-  color: #0000ff !important;
-  background: transparent !important;
-  border: 0 !important;
-  box-shadow: none !important;
-}
-
-</style>
-<style id="rs-two-asset-style">
-.rs-brand-row{--brand-height:125px;display:grid;grid-template-columns:125px minmax(0,1fr);align-items:start;gap:18px;margin-bottom:8px;font-family:Arial,Helvetica,sans-serif;color:#173248}
-.rs-brand-row .rs-brand-logo{width:125px;height:auto;display:block}
-.rs-two-assets{height:var(--brand-height);min-height:0;display:flex;flex-direction:column;box-sizing:border-box;max-width:900px}
-.rs-two-assets h2{font-size:17px;line-height:1.2;margin:0 0 4px;color:#123f62}
-.rs-two-assets p{font-size:12px;line-height:1.3;margin:0 0 6px}
-.rs-payoffs{overflow-y:scroll;overscroll-behavior:contain;scrollbar-gutter:stable;flex:1;min-height:0;border:1px solid #b8cddd;border-radius:5px;background:#f3f8fc;padding:5px 8px}
-.rs-payoffs:focus-visible{outline:2px solid #246b9e}
-.rs-payoffs ol{margin:0;padding-left:26px}.rs-payoffs li{padding:4px 0 6px;border-bottom:1px solid #d9e5ed;font-size:12px;line-height:1.35}.rs-payoffs li:last-child{border-bottom:0}.rs-payoffs b,.rs-payoffs span,.rs-payoffs small{display:block}.rs-payoffs span{font-family:Consolas,monospace;overflow-wrap:anywhere;color:#172b3c}.rs-payoffs small{font-size:11px;color:#445c6d}
-@media(max-width:700px){.rs-brand-row{grid-template-columns:125px minmax(0,1fr);gap:10px}.rs-two-assets{grid-column:1 / -1;height:220px;max-width:none}}
-</style>
-</head>
-	<body>
-        <header class="rs-brand-row"><img class="rs-brand-logo" alt="RiskSnap" src="/images/RiskSnap.png" /></header><script>(function(){const row=document.querySelector(".rs-brand-row"),logo=row.querySelector(".rs-brand-logo");function size(){const h=logo.getBoundingClientRect().height;if(h>0)row.style.setProperty("--brand-height",h+"px")}logo.addEventListener("load",size);if(logo.complete)size();if(window.ResizeObserver)new ResizeObserver(size).observe(logo)})();</script>
-		<nav>
-    		<ul>
-                <li><a class="menufont" href="/"><i class="fas fa-home fa-2x" aria-hidden="true"></i></a></li>
-  			    <li class="dropdown">
-                  <button class="dropbtn">Risk</button>
-                  <div class="dropdown-content">
-					<a class="menufont" href="/netting">Portfolio</a>
-                    <a class="menufont" href="/metrics">Metrics</a>
-					<a class="menufont" href="/marketriskfactors">Market</a>
-					<a class="menufont" href="/structuredproducts">Structured Products</a>
-					<a class="menufont" href="/regulations">Regulations</a>
-					<a class="menufont" href="/resources">Resources</a>
-                    <a class="menufont" href="/newsworthy">Newsworthy</a>
-                  </div>
-                </li>
-				<li><a class="menufont" href="/products">Solutions</a></li>
-				
-				<li><a class="menufont" href="/rates_and_inflation">Rates and Inflation</a></li>
-				<li><a class="menufont" href="/foreignexchange">Foreign Exchange, Gold and Oil</a></li>
-				<li><a class="menufont" href="/equities">Equities and Futures</a></li>
-				<li><a class="menufont" href="/correlations" style="color:#0000FF !important; font-weight:bold;">Correlations, Portfolios</a></li>
-				<li><a class="menufont" href="/portfolio_optimization">Portfolio Optimization</a></li>
-				<li><a class="menufont" href="/dispersion">Dispersion Index</a></li>
-				<li><a class="menufont" href="/stockselection">Stock Selection</a></li>
-				<li><a class="menufont" href="/options">Options &amp; Strategies</a></li>
-				<li><a class="menufont" href="/binaries/">Binary Options</a></li>
-                <li><a class="menufont" href="/gamma">Gamma</a></li>
-				<li><a class="menufont" href="/surface">Surface</a></li>
-				<li><a class="menufont" href="/contact">Contact</a></li>
-    		</ul>
-		</nav>
-		<div class="page-content">
 <p class="world-news-link"><a href="https://news.google.com/home?hl=en-CA&amp;gl=CA&amp;ceid=CA%3Aen" target="_blank" rel="noopener noreferrer">Google News <span aria-hidden="true">↗</span></a> &nbsp; <a href="https://www.reuters.com/world/" target="_blank" rel="noopener noreferrer">Reuters World News <span aria-hidden="true">↗</span></a> &nbsp; <a href="https://finance.yahoo.com/?fr=sycsrp_catchall" target="_blank" rel="noopener noreferrer">Yahoo Finance <span aria-hidden="true">↗</span></a> &nbsp; <a href="https://www.google.com/" target="_blank" rel="noopener noreferrer">Google Search <span aria-hidden="true">↗</span></a></p>
                <!-- Home banner styling loaded before graphics: 2026-10-16 -->
 <style>
@@ -3105,40 +3010,14 @@ VaR calculations can be done on the <a href="/portfolio_optimization/">Portfolio
 
 
 
-<style id="rs-white-gold-palette">
-html, body { background: #87ceeb !important; color: #173248; }
-body > nav { background: #fcc200 !important; border-bottom: 1px solid #c9a900; }
-body > nav > ul { background: transparent !important; }
-.rs-brand-row, .rs-payoffs, .rs-global-markets, .rs-foreign-exchange,
-.rs-market-indicators, .rs-portfolio-quotes, .row .column,
-.row .column [class^="frame"] {
- background: #ffffff !important;
- color: #173248 !important;
-}
-.rs-payoffs, .rs-global-markets, .rs-foreign-exchange,
-.rs-market-indicators, .rs-portfolio-quotes { border-color: #ccd6df !important; }
-.rs-payoffs li { border-bottom-color: #e0e6eb; }
-</style>
-</body>
-</html>
 
 
 
-
-	    </div><!-- page-content -->
-		<footer>
-        <div>
-            <span class=""><i class="fas fa-envelope fa-2x" aria-hidden="true"></i></span>
-            <span>We can be contacted at <a href="mailto:risksnap.contact@gmail.com" style="color: inherit;">risksnap.contact@gmail.com</a></span>
-        </div>
-		</footer>
 	
 
 
 <style id="rs-white-gold-palette">
 html, body { background: #87ceeb !important; color: #173248; }
-body > nav { background: #fcc200 !important; border-bottom: 1px solid #c9a900; }
-body > nav > ul { background: transparent !important; }
 .rs-brand-row, .rs-payoffs, .rs-global-markets, .rs-foreign-exchange,
 .rs-market-indicators, .rs-portfolio-quotes, .row .column,
 .row .column [class^="frame"] {
@@ -3206,7 +3085,6 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
 }
 </style>
 <style id="rs-home-refresh-and-banner">
-body > nav { background: linear-gradient(90deg, #ffe45c 0%, #ffab36 50%, #ef5350 100%) !important; }
 .rs-markets-toolbar { display:flex; justify-content:flex-end; padding:0 12px 8px; }
 .rs-markets-toolbar .rs-markets-refresh { min-height:40px; padding:8px 16px; font-size:13px; }
 @media (max-width:700px) {
@@ -3539,5 +3417,3 @@ body > nav { background: linear-gradient(90deg, #ffe45c 0%, #ffab36 50%, #ef5350
 })();
 </script>
 
-</body>
-</html>
