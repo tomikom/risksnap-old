@@ -3304,27 +3304,31 @@ body > nav { background: linear-gradient(90deg, #ffe45c 0%, #ffab36 50%, #ef5350
   tr.append(label, marketCap, exchangeShare, change);
   return tr;
  }
- function coinNumber(value) {
-  return value == null || value === '' ? null : Number(value);
- }
  function coinRankings(payload) {
-  const rows = Array.isArray(payload.data) ? payload.data
-   .filter(row => row && Number.isInteger(row.rank) && row.rank >= 1 && row.rank <= 10)
-   .sort((a, b) => a.rank - b.rank)
-   .map(row => ({
-    company: row.name,
-    symbol: row.symbol,
-    market_cap: coinNumber(row.market_cap_usd),
-    price: coinNumber(row.price_usd),
-    price_currency: "USD",
-    change_percent: coinNumber(row.percent_change_24h),
-    coin_slug: row.nameid
-   })) : [];
+  const ranked = Array.isArray(payload) ? payload
+   .filter(row => row && Number.isInteger(row.market_cap_rank) && row.market_cap_rank >= 1 && row.market_cap_rank <= 10)
+   .sort((a, b) => a.market_cap_rank - b.market_cap_rank) : [];
+  if (ranked.length !== 10 || !ranked.every((row, index) => row.market_cap_rank === index + 1)) {
+   throw new Error('Ten coin rankings are temporarily unavailable.');
+  }
+  const quoteTimes = ranked.map(row => Date.parse(row.last_updated));
+  const now = Date.now();
+  if (!quoteTimes.every(time => Number.isFinite(time) && time >= now - 15 * 60 * 1000 && time <= now + 60 * 1000)) {
+   throw new Error('The coin feed is delayed or its quote times are unavailable.');
+  }
   return {
-   rows,
+   rows: ranked.map(row => ({
+    company: row.name,
+    symbol: row.symbol.toUpperCase(),
+    market_cap: row.market_cap,
+    price: row.current_price,
+    price_currency: 'USD',
+    change_percent: row.price_change_percentage_24h,
+    coin_slug: row.id
+   })),
    market_cap_currency: 'USD',
-   retrieved_at: new Date().toISOString(),
-   source_url: 'https://www.coinlore.com/',
+   quoted_at: new Date(Math.min(...quoteTimes)).toISOString(),
+   source_url: 'https://www.coingecko.com/',
    note: 'Ranked by market cap. Change is the percentage price move over the past 24 hours.'
   };
  }
@@ -3381,7 +3385,7 @@ body > nav { background: linear-gradient(90deg, #ffe45c 0%, #ffab36 50%, #ef5350
      chart.textContent = coins ? 'Chart ↗' : 'Chart';
      chart.setAttribute('aria-label', 'Chart for '+row.company);
      if (coins) {
-      chart.href = 'https://www.coinlore.com/coin/'+row.coin_slug;
+      chart.href = 'https://www.coingecko.com/en/coins/'+row.coin_slug;
       chart.target = '_blank';
       chart.rel = 'noopener noreferrer';
      } else {
@@ -3406,7 +3410,7 @@ body > nav { background: linear-gradient(90deg, #ffe45c 0%, #ffab36 50%, #ef5350
   const timeout=setTimeout(()=>current.abort(),coins?12000:90000);
   try{
    const url = coins
-    ? 'https://api.coinlore.net/api/tickers/?start=0&limit=10'
+    ? 'https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=10&page=1&sparkline=false'
     : 'https://surface-203178530029.northamerica-northeast2.run.app/market_top_companies?group='+encodeURIComponent(group);
    let data;
    let usingSnapshot = false;
@@ -3414,7 +3418,7 @@ body > nav { background: linear-gradient(90deg, #ffe45c 0%, #ffab36 50%, #ef5350
     const signal = group === 'tsx'
      ? AbortSignal.any([current.signal, AbortSignal.timeout(12000)])
      : current.signal;
-    const result = await fetch(url, {signal});
+    const result = await fetch(url, coins ? {signal, cache: 'no-store'} : {signal});
     const payload = await result.json();
     if (!result.ok) throw new Error(payload.error || 'Rankings unavailable');
     data = coins ? coinRankings(payload) : payload;
@@ -3452,7 +3456,10 @@ body > nav { background: linear-gradient(90deg, #ffe45c 0%, #ffab36 50%, #ef5350
    }
    if (!coins) renderRankings(rows, coins, data, equityCard);
    const date=new Date(data.retrieved_at);status.textContent=usingSnapshot ? 'Live TSX rankings unavailable. Showing a November 2026 snapshot.' : (data.stale?'Previous snapshot — ':'Retrieved ')+(Number.isNaN(date.getTime())?'time unavailable':date.toLocaleString())+'. '+(data.warning||'Refreshes every 5 minutes while open.');
-   if (!coins) {
+   if (coins) {
+    status.textContent = 'Oldest quote as of ' + new Date(data.quoted_at).toLocaleString()
+     + '. Refreshes every 5 minutes while open.';
+   } else {
     const quoteDate = new Date(quoteTimestamp);
     status.textContent += Number.isFinite(quoteDate.getTime())
      ? ' Quotes requested ' + quoteDate.toLocaleString() + '.'
@@ -3462,7 +3469,13 @@ body > nav { background: linear-gradient(90deg, #ffe45c 0%, #ffab36 50%, #ef5350
     (data.note || '') + ' Price and daily change use the latest available regular-session Yahoo Finance quote, compared with its previous close. Market caps come from the ranking source. The total row weights daily changes by the displayed market caps. The weighted change requires all ten market caps and daily changes.'
     + (equityCard ? ' The exchange percentage divides the Top 10 market cap by the exchange capitalization shown on the card, using USD for both amounts.' : '');
    const source=document.getElementById('rs-top10-source');source.replaceChildren();try{const url=new URL(data.source_url);if(url.protocol==='https:'){const a=document.createElement('a');a.href=url.href;a.textContent='Data source: '+url.hostname;a.target='_blank';a.rel='noopener noreferrer';source.append(a);}}catch{}
-  }catch(error){if(current===controller&&active?.[0]===group)status.textContent=(body.children.length?'Showing the previous snapshot. ':'')+(error.name==='AbortError'?'Request timed out; please try Refresh.':error.message);}
+  } catch (error) {
+   if (current === controller && active?.[0] === group) {
+    if (coins) body.replaceChildren();
+    status.textContent = (body.children.length ? 'Showing the previous snapshot. ' : '')
+     + (error.name === 'AbortError' ? 'Request timed out; please try Refresh.' : error.message);
+   }
+  }
   finally{clearTimeout(timeout);if(current===controller)refresh.disabled=false;}
  }
  function open(group,button){active=group;opener=button;body.replaceChildren();summary.replaceChildren();document.getElementById('rs-top10-title').textContent='Top 10 — '+group[1];
