@@ -808,52 +808,66 @@ div.c {
 }
 </style>
 <style>
-#rs-tech-giants { box-sizing: border-box; max-width: 740px; }
-#rs-tech-giants table {
-  --company-column-width: 104px;
+#rs-tech-giants { box-sizing: border-box; max-width: 740px; min-width: 0; }
+:is(#rs-tech-giants, #rs-tech-dialog) table {
   width: 100%;
-  min-width: 900px;
+  min-width: 69.25em;
   table-layout: fixed;
   border-collapse: separate;
   border-spacing: 0;
-  font-size: 13px;
+  font-size: var(--rs-tech-table-size, 13px);
 }
-#rs-tech-giants thead th:first-child { width: var(--company-column-width); }
-#rs-tech-giants thead th:nth-child(2) { width: 104px; }
-#rs-tech-giants thead th:nth-child(-n+2) { box-sizing: border-box; }
-#rs-tech-giants tr > :first-child,
-#rs-tech-giants :is(thead, tbody) tr > :nth-child(2) {
-  position: sticky;
-  left: 0;
-  z-index: 1;
-  background: #f8fbff;
+:is(#rs-tech-giants, #rs-tech-dialog) thead th:nth-child(-n+2) {
+  width: 8em;
+  box-sizing: border-box;
 }
-#rs-tech-giants :is(thead, tbody) tr > :nth-child(2) {
-  left: var(--company-column-width);
-}
-#rs-tech-giants tbody tr:nth-child(even) > :nth-child(-n+2),
-#rs-tech-giants tfoot th { background: #edf4fb; }
-#rs-tech-giants :is(thead, tbody) tr > :nth-child(2),
-#rs-tech-giants tfoot th { box-shadow: 1px 0 #d8e1ec; }
-@media (max-width: 480px) {
-  #rs-tech-giants table { --company-column-width: 84px; }
-  #rs-tech-giants thead th:nth-child(2) { width: 84px; }
-}
-#rs-tech-giants th, #rs-tech-giants td {
+:is(#rs-tech-giants, #rs-tech-dialog) th, :is(#rs-tech-giants, #rs-tech-dialog) td {
   padding: 4px 6px;
   border-bottom: 1px solid #d8e1ec;
   text-align: left;
   line-height: 1.3;
 }
-#rs-tech-giants td:nth-child(n+3), #rs-tech-giants thead th:nth-child(n+3) { text-align: right; }
-#rs-tech-giants .rs-tech-table-scroll { overflow-x: auto; }
-#rs-tech-giants td:nth-child(n+4) a, #rs-tech-giants td:last-child { white-space: nowrap; }
-#rs-tech-giants .rs-tech-cap-note { margin: 5px 0 0; font-size: 12px; }
-#rs-tech-giants tbody th { font-weight: normal; }
-#rs-tech-giants tfoot { background: #edf4fb; font-weight: bold; }
-#rs-tech-giants tfoot td { text-align: right; white-space: nowrap; }
-#rs-tech-giants tbody tr:nth-child(even) { background: #edf4fb; }
-#rs-tech-giants a { color: #174a7d; text-decoration: underline; }
+:is(#rs-tech-giants, #rs-tech-dialog) td:nth-child(n+3), :is(#rs-tech-giants, #rs-tech-dialog) thead th:nth-child(n+3) { text-align: right; }
+:is(#rs-tech-giants, #rs-tech-dialog) .rs-tech-table-scroll { overflow-x: auto; }
+:is(#rs-tech-giants, #rs-tech-dialog) td:nth-child(n+4) a, :is(#rs-tech-giants, #rs-tech-dialog) td:last-child { white-space: nowrap; }
+:is(#rs-tech-giants, #rs-tech-dialog) .rs-tech-cap-note { margin: 5px 0 0; font-size: 12px; }
+:is(#rs-tech-giants, #rs-tech-dialog) tbody th { font-weight: normal; }
+:is(#rs-tech-giants, #rs-tech-dialog) tfoot { background: #edf4fb; font-weight: bold; }
+:is(#rs-tech-giants, #rs-tech-dialog) tfoot td { text-align: right; white-space: nowrap; }
+:is(#rs-tech-giants, #rs-tech-dialog) tbody tr:nth-child(even) { background: #edf4fb; }
+:is(#rs-tech-giants, #rs-tech-dialog) a { color: #174a7d; text-decoration: underline; }
+#rs-tech-giants .rs-global-markets__heading { flex-wrap: wrap; }
+.rs-tech-controls { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+#rs-tech-open, .rs-tech-controls button {
+  min-height: 44px;
+  padding: 4px 12px;
+  border: 1px solid #acb9cc;
+  border-radius: 6px;
+  background: #fff;
+  color: #174a7d;
+  font: inherit;
+  cursor: pointer;
+}
+#rs-tech-dialog {
+  box-sizing: border-box;
+  width: min(1100px, calc(100% - 16px));
+  max-width: none;
+  max-height: 92vh;
+  max-height: 92dvh;
+  padding: 12px;
+  border: 1px solid #acb9cc;
+  border-radius: 10px;
+  color: #173248;
+  background: #fff;
+}
+#rs-tech-dialog[open] { display: flex; flex-direction: column; }
+#rs-tech-dialog::backdrop { background: rgba(0, 0, 0, .45); }
+#rs-tech-dialog h2 { margin: 0 0 8px; }
+#rs-tech-dialog .rs-tech-table-scroll {
+  min-height: 0;
+  margin-top: 8px;
+  overflow: auto;
+}
 </style>
 <style>
 .rs-tech-layout {
@@ -2740,6 +2754,8 @@ Rolling front-month futures available using Yahoo Finance symbols are listed bel
 <section id="rs-tech-giants" class="rs-global-markets" aria-labelledby="rs-tech-giants-title">
   <div class="rs-global-markets__heading">
     <h2 id="rs-tech-giants-title">Tech and Crypto Giants</h2>
+    <button id="rs-tech-open" type="button" aria-haspopup="dialog"
+            aria-controls="rs-tech-dialog" hidden>Enlarge table</button>
   </div>
   <div class="rs-tech-table-scroll" tabindex="0" role="region" aria-labelledby="rs-tech-giants-title">
   <table aria-labelledby="rs-tech-giants-title" aria-describedby="rs-tech-cap-note">
@@ -2766,6 +2782,55 @@ Rolling front-month futures available using Yahoo Finance symbols are listed bel
   </div>
   <p id="rs-tech-cap-note" class="rs-tech-cap-note">Each difference subtracts the earlier displayed cap from the later one. Market cap totals count Alphabet once and exclude Anthropic and OpenAI to keep the same companies across all dates. The wealth total sums the displayed estimates. *Anthropic’s Nov. 10 IPO estimate uses a different share count, so its difference to Nov. 19 is left blank. †OpenAI’s private funding valuation was reported Nov. 6.</p>
 </section>
+<dialog id="rs-tech-dialog" aria-labelledby="rs-tech-dialog-title">
+  <h2 id="rs-tech-dialog-title">Tech and Crypto Giants</h2>
+  <div class="rs-tech-controls">
+    <button type="button" id="rs-tech-zoom-out" aria-label="Zoom out">−</button>
+    <button type="button" id="rs-tech-zoom-reset" aria-label="Reset zoom">100%</button>
+    <button type="button" id="rs-tech-zoom-in" aria-label="Zoom in">+</button>
+    <form method="dialog"><button type="submit" autofocus>Close</button></form>
+  </div>
+</dialog>
+<script>
+(() => {
+  const section = document.getElementById("rs-tech-giants");
+  const dialog = document.getElementById("rs-tech-dialog");
+  if (typeof dialog.showModal !== "function") return;
+
+  const open = document.getElementById("rs-tech-open");
+  const zoomOut = document.getElementById("rs-tech-zoom-out");
+  const zoomReset = document.getElementById("rs-tech-zoom-reset");
+  const zoomIn = document.getElementById("rs-tech-zoom-in");
+  const enlarged = section.querySelector(".rs-tech-table-scroll").cloneNode(true);
+  const note = section.querySelector(".rs-tech-cap-note").cloneNode(true);
+  const table = enlarged.querySelector("table");
+  enlarged.setAttribute("aria-labelledby", "rs-tech-dialog-title");
+  table.setAttribute("aria-labelledby", "rs-tech-dialog-title");
+  note.id = "rs-tech-dialog-note";
+  table.setAttribute("aria-describedby", note.id);
+  dialog.append(enlarged, note);
+
+  let zoom = 100;
+  function setZoom(percent) {
+    zoom = percent;
+    table.style.setProperty("--rs-tech-table-size", (13 * zoom / 100) + "px");
+    zoomReset.textContent = zoom + "%";
+    zoomReset.setAttribute("aria-label", "Reset zoom (" + zoom + "%)");
+    zoomOut.disabled = zoom === 75;
+    zoomIn.disabled = zoom === 200;
+  }
+
+  open.addEventListener("click", () => {
+    setZoom(100);
+    dialog.showModal();
+    enlarged.scrollTo(0, 0);
+  });
+  zoomOut.addEventListener("click", () => setZoom(zoom - 25));
+  zoomIn.addEventListener("click", () => setZoom(zoom + 25));
+  zoomReset.addEventListener("click", () => setZoom(100));
+  open.hidden = false;
+})();
+</script>
 </div>
 
 <div class="column middle daily-thoughts-panel" style="background-color:#FFF9F5;">
