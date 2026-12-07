@@ -1507,6 +1507,8 @@ div.c {
       <div class="rs-ticker-result-heading">
         <h3 id="rs-ticker-name"></h3>
         <a id="rs-ticker-news" target="_blank" rel="noopener noreferrer">News</a>
+        <a id="rs-ticker-overnight" href="https://www.tradingview.com/symbols/NASDAQ-NVDA/"
+           target="_blank" rel="noopener noreferrer" hidden>Overnight chart on TradingView</a>
       </div>
       <dl class="rs-ticker-facts">
         <div><dt>Market cap</dt><dd data-rs-fact="marketCap">—</dd></div>
@@ -1578,7 +1580,8 @@ div.c {
 #rs-ticker-perp { margin: 12px 0 0; }
 #rs-ticker-perp-title small { font-size: 12px; font-weight: 400; }
 .rs-ticker-result-heading { display:flex; align-items:center; flex-wrap:wrap; column-gap:8px; }
-#rs-ticker-news { font-size:13px; white-space:nowrap; }
+#rs-ticker-news, #rs-ticker-overnight { font-size:13px; }
+#rs-ticker-news { white-space:nowrap; }
 .rs-ticker-facts { display:grid; grid-template-columns:repeat(auto-fit,minmax(125px,1fr)); gap:8px; margin:0; }
 .rs-ticker-facts div { background:#fff7df; border:1px solid #d0bc87; border-radius:6px; padding:7px; }
 .rs-ticker-facts dt { font-size:12px; }
@@ -2209,6 +2212,7 @@ async function rsReadKospiPerp() {
   const lookupResult = document.getElementById("rs-ticker-result");
   const lookupName = document.getElementById("rs-ticker-name");
   const lookupNews = document.getElementById("rs-ticker-news");
+  const lookupOvernight = document.getElementById("rs-ticker-overnight");
   const facts = Object.fromEntries([...lookupResult.querySelectorAll("[data-rs-fact]")]
     .map(node => [node.dataset.rsFact, node]));
   const quoteEndpoint = endpoint.replace("/asset_history", "/latest_prices");
@@ -2385,6 +2389,7 @@ async function rsReadKospiPerp() {
     lookupName.textContent = name === symbol ? symbol : `${name} (${symbol})`;
     lookupNews.href = `https://news.google.com/search?q=${encodeURIComponent(`${symbol} stock`)}&hl=en-CA&gl=CA&ceid=CA:en`;
     lookupNews.title = `Open external news for ${symbol}`;
+    lookupOvernight.hidden = symbol !== "NVDA";
     if (panel.parentNode === chartSlot && selectedSymbol === symbol) {
       selectedName = name;
       title.textContent = `${name} History`;
