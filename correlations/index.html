@@ -187,6 +187,9 @@ Changes:
     <div class="portfolio-data-status">
       <span><strong>Market Prices:</strong> <span id="portfolioPriceTimestamp">Not refreshed</span></span>
       <button id="portfolioRefreshPrices" type="button"><span class="portfolio-refresh-label">Refresh Prices</span></button>
+      <label title="During US premarket hours, use available Yahoo quotes for share holdings. Other holdings use their usual prices.">
+        <input id="portfolioUsePremarket" type="checkbox" autocomplete="off"> Use premarket prices
+      </label>
       <span><strong>Risk Data:</strong> <span id="portfolioRiskDate">Latest completed EOD</span></span>
       <span id="portfolioPriceStatus" class="portfolio-price-status"></span>
     </div>
@@ -981,6 +984,7 @@ let portfolioSecurities = [];
 let portfolioPrices = {};
 let portfolioCurrentPrices = {};       // USD prices used for valuation/calculation
 let portfolioCurrentLocalPrices = {};  // native exchange prices used for display
+let portfolioPremarketQuotes = {};
 let portfolioCurrentCurrencies = {};
 let portfolioCurrentFxPairs = {};
 let portfolioCurrentFxRates = {};
@@ -1053,6 +1057,8 @@ document.getElementById("portfolioJump").addEventListener("click", () => {
   if (panel) panel.scrollIntoView({ behavior: "smooth", block: "start" });
 });
 document.getElementById("portfolioRefreshPrices").addEventListener("click", refreshPortfolioPrices);
+const portfolioPremarketSwitch = document.getElementById("portfolioUsePremarket");
+portfolioPremarketSwitch.addEventListener("change", renderPortfolioTable);
 
 document.getElementById("portfolioBookValue").addEventListener("input", () => {
   saveLastPortfolioBookCost();
@@ -2245,6 +2251,7 @@ function initializePortfolio(payload, selectedEquities, selectedCommodities = []
   const priorCurrentFxRates = { ...portfolioCurrentFxRates };
   portfolioCurrentPrices = { ...eodPrices };
   portfolioCurrentLocalPrices = {};
+  portfolioPremarketQuotes = {};
   portfolioCurrentCurrencies = {};
   portfolioCurrentFxPairs = {};
   portfolioCurrentFxRates = {};
@@ -2371,16 +2378,35 @@ function setEqualMarketValueShares() {
   });
 }
 
+function portfolioPremarketSession(date) {
+  const timestamp = new Date(date);
+  if (!Number.isFinite(timestamp.getTime())) return "";
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/New_York", weekday: "short", hour: "2-digit",
+    minute: "2-digit", hourCycle: "h23"
+  }).formatToParts(timestamp);
+  const part = name => parts.find(item => item.type === name)?.value;
+  const minutes = Number(part("hour")) * 60 + Number(part("minute"));
+  return !["Sat", "Sun"].includes(part("weekday")) && minutes >= 240 && minutes < 570
+    ? torontoDateKey(timestamp) : "";
+}
+
+function activePortfolioPremarketPrices() {
+  if (!portfolioPremarketSwitch.checked || portfolioViewMode !== "current" || !portfolioPriceTimestamp) return {};
+  const session = portfolioPremarketSession(Date.now());
+  return session && session === portfolioPremarketSession(portfolioPriceTimestamp)
+    ? portfolioPremarketQuotes : {};
+}
+
 function currentPortfolioRows(includeExcluded = false) {
   // portfolioPrices is the active valuation map: live quotes in Current mode,
   // or the selected Matrix History market-date prices in historical mode.
+  const premarket = activePortfolioPremarketPrices();
   return (includeExcluded ? portfolioSecurities : includedPortfolioSecurities())
-    .filter(asset =>
-      Number.isFinite(Number(portfolioPrices[asset])) &&
-      Number(portfolioPrices[asset]) > 0
-    )
     .map(asset => {
-      let price = Number(portfolioPrices[asset]);
+      const premarketPrice = premarket[asset]?.usdPrice;
+      let price = premarketPrice ?? Number(portfolioPrices[asset]);
+      if (!Number.isFinite(price) || price <= 0) return null;
       if (isFuturesAsset(asset)) {
         if (portfolioViewMode === "current") {
           const nativeQuote = Number(portfolioCurrentLocalPrices[asset]);
@@ -2392,8 +2418,9 @@ function currentPortfolioRows(includeExcluded = false) {
       }
       const rawShares = Number(portfolioShares[asset]) || 0;
       const shares = isFuturesAsset(asset) ? rawShares : Math.max(0, rawShares);
-      return { asset, price, shares, marketValue: holdingValuation(asset, price, shares) };
-    });
+      return { asset, price, shares, marketValue: holdingValuation(asset, price, shares),
+        usesPremarket: premarketPrice !== undefined };
+    }).filter(Boolean);
 }
 
 function enteredBookValue(value) {
@@ -2547,6 +2574,14 @@ function updateFundamentalHeadings() {
   if (peHeading) peHeading.textContent = suffix ? `P/E (${suffix})` : "P/E";
 }
 
+function premarketUsdPrice(price, asset, usdPrices, localPrices, currencies) {
+  const currency = latestMapValueForAsset(currencies, asset);
+  if (currency === "USD") return price;
+  const usd = latestMapValueForAsset(usdPrices, asset);
+  const local = latestMapValueForAsset(localPrices, asset);
+  return currency && usd > 0 && local > 0 ? price * (usd / local) : undefined;
+}
+
 async function refreshPortfolioPrices() {
   if (portfolioPriceRefreshInProgress || !portfolioSecurities.length) return;
   const button = document.getElementById("portfolioRefreshPrices");
@@ -2577,6 +2612,8 @@ async function refreshPortfolioPrices() {
     if (!response.ok) throw new Error(data.message || data.error || response.statusText);
     const downloaded = parseLatestPriceResponse(data, "usd_prices");
     const downloadedLocal = parseLatestPriceResponse(data, "prices");
+    const premarketPrices = parseObjectMap(data, "pre_market_prices");
+    const premarketChanges = parseObjectMap(data, "pre_market_change_percents");
     const downloadedCurrencies = parseObjectMap(data, "currencies");
     const downloadedFxPairs = parseObjectMap(data, "fx_pairs");
     const downloadedFxRates = parseObjectMap(data, "fx_rates");
@@ -2598,7 +2635,16 @@ async function refreshPortfolioPrices() {
       throw new Error("No current prices were returned.");
     }
     portfolioCurrentPrices = nextPrices;
+    portfolioPremarketQuotes = {};
     portfolioSecurities.forEach(asset => {
+      const premarketPrice = latestMapValueForAsset(premarketPrices, asset);
+      if (!isFuturesAsset(asset) && Number.isFinite(premarketPrice) && premarketPrice > 0) {
+        portfolioPremarketQuotes[asset] = {
+          price: premarketPrice,
+          usdPrice: premarketUsdPrice(premarketPrice, asset, downloaded, downloadedLocal, downloadedCurrencies),
+          percent: latestMapValueForAsset(premarketChanges, asset)
+        };
+      }
       const local = Number(latestMapValueForAsset(downloadedLocal, asset));
       const fx = Number(latestMapValueForAsset(downloadedFxRates, asset));
       const dividend = Number(latestMapValueForAsset(downloadedDividendYields, asset));
@@ -3460,6 +3506,17 @@ function formatNativePrice(value, currency) {
   return `${ccy} ${n.toLocaleString("en-CA",{minimumFractionDigits:2,maximumFractionDigits:2})}`;
 }
 
+function portfolioPremarketDisplay(asset, currency, usedForValuation) {
+  if (portfolioViewMode !== "current") return "";
+  const quote = portfolioPremarketQuotes[asset];
+  if (!quote) return "";
+  const price = formatNativePrice(quote.price, currency);
+  const change = Number.isFinite(quote.percent)
+    ? ` (${quote.percent > 0 ? "+" : ""}${quote.percent.toFixed(2)}%)`
+    : "";
+  return `<div class="portfolio-fx-note" title="Latest Yahoo Finance premarket quote">Premarket ${escapeHtml(price)}${change}${usedForValuation ? " · used for valuation" : ""}</div>`;
+}
+
 function foreignPriceDisplay(localPrice, usdPrice, currency, fxPair, fxRate) {
   const ccy = String(currency || "USD");
   if (ccy === "USD" || !ccy) return formatMoney(usdPrice);
@@ -4015,11 +4072,11 @@ function renderPortfolioTable() {
             : (Number.isFinite(marketLocalPrice) ? marketLocalPrice : row.price))
         : foreignPriceDisplay(
             Number.isFinite(marketLocalPrice) ? marketLocalPrice : row.price,
-            row.price,
+            row.usesPremarket ? Number(portfolioPrices[row.asset]) : row.price,
             marketCurrency,
             marketFxPair,
             marketFxRate
-          )}</td>
+          ) + portfolioPremarketDisplay(row.asset, marketCurrency, row.usesPremarket)}</td>
       <td><input class="portfolio-shares" data-asset="${row.asset}" type="number" ${isFuturesAsset(row.asset) ? "" : 'min="0"'} step="${isFuturesAsset(row.asset) ? contractFactor(row.asset) : 1}" value="${formatShares(displayedHoldingUnits(row.asset, row.shares))}"><div class="portfolio-unit-label">${isFuturesAsset(row.asset) ? `${formatShares(row.shares)} contract${Math.abs(row.shares) === 1 ? "" : "s"} · units (+ bought / − sold)` : "Shares"}</div>${isFuturesAsset(row.asset) ? `<button type="button" class="one-contract-button" data-asset="${row.asset}" data-change="1" title="Add one bought contract (${formatShares(contractFactor(row.asset))} units)">+1 contract</button> <button type="button" class="one-contract-button" data-asset="${row.asset}" data-change="-1" title="Add one sold contract (-${formatShares(contractFactor(row.asset))} units)">−1 contract</button>` : ""}</td>
       <td title="USD price change per share or underlying futures unit">${Number.isFinite(row.price) && eodPrice > 0 ? formatMoney(row.price - (isFuturesAsset(row.asset) ? futuresEodUnitPrice(row.asset, eodPrice) : eodPrice)) : "—"}</td>
       <td class="portfolio-number-neutral">${Number.isFinite(eodValue) ? formatMoney(eodValue) : "—"}</td>

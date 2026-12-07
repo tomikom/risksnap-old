@@ -64,7 +64,7 @@ Changes:
   </div>
 
   <div id="correlationsSection" class="analytics-section-heading">Correlation Lens</div>
-  <p><strong>Multi-Horizon Correlation Map.</strong> Correlations are calculated over selectable 25, 90, or 250 <a href="correlations-help.html#business-days" target="_blank" rel="noopener" style="color:inherit; text-decoration:underline;">business-day</a> horizons for a variety of assets. Historical volatilities are shown on the diagonal. Click play below to examine the relationship through time. For pairs, click on the bubble first.</p>
+  <p><strong>Multi-Horizon Correlation Map.</strong> Correlations are calculated over selectable 25, 90, or 250 <a href="correlations-help.html#business-days" target="_blank" rel="noopener" style="color:inherit; text-decoration:underline;">business-day</a> horizons for a variety of assets. Historical volatilities are shown on the diagonal. Click play below to examine the relationship through time. For pairs, click on the bubble first. </p>
 
 
   <div class="corr-input-panel">
@@ -199,13 +199,13 @@ Changes:
             <th>EOD price</th>
             <th>Market price</th>
             <th>Units</th>
-            <th>Agreed price</th>
-            <th>Initial margin (USD)</th>
             <th title="Market price USD minus previous close USD, per share or underlying futures unit">Change pr</th>
-            <th>Previous Close Value</th>
+            <th class="portfolio-previous-close">Previous Close Value</th>
             <th>Current Value</th>
             <th>Change $</th>
-            <th>Change %</th><th title="Total USD book value for this holding; enter the amount you prefer">Book Value (USD)</th><th>Change to-date $</th><th>Change to-date %</th>
+            <th>Change %</th><th title="Total USD book value for this holding; enter the amount you prefer">Book Value (USD)</th>            <th>Futures agreed price</th>
+            <th>Futures initial margin (USD)</th>
+<th>Change to-date $</th><th>Change to-date %</th>
             <th>Vol (EOD)</th>
             <th><a href="correlations-help.html#ttm-yield" target="_blank" rel="noopener" style="color:inherit; text-decoration:underline;">TTM Yield</a></th>
             <th>An. Wtd. Total Return</th>
@@ -217,13 +217,12 @@ Changes:
         <tbody id="portfolioBody"></tbody>
         <tfoot>
           <tr>
-            <td colspan="6">Equities/futures subtotal</td>
-            <td id="portfolioTotalInitialMargin">—</td>
+            <td colspan="5">Equities/futures subtotal</td>
             <td>—</td>
             <td class="portfolio-number-neutral" id="portfolioTotalEodValue">—</td>
             <td class="portfolio-number-neutral" id="portfolioTotalMarketValue">—</td>
-            <td id="portfolioTotalChange">—</td>
-            <td id="portfolioTotalChangePct">—</td><td id="portfolioTotalBookValues">—</td><td id="portfolioTotalToDate">—</td><td id="portfolioTotalToDatePct">—</td>
+            <td id="portfolioTotalChange" class="portfolio-change-amount">—</td>
+            <td id="portfolioTotalChangePct">—</td><td id="portfolioTotalBookValues">—</td><td>—</td><td id="portfolioTotalInitialMargin">—</td><td id="portfolioTotalToDate">—</td><td id="portfolioTotalToDatePct">—</td>
             <td colspan="6"></td>
           </tr>
         </tfoot>
@@ -541,9 +540,61 @@ h1 { color: white; text-align: center; background-color: #3A5FCD; }
 .portfolio-summary-value.negative, .portfolio-number-negative { color:#b3261e; }
 .matrix-portfolio-summary { margin:3px 0 5px; font-size:12px; font-weight:600; color:#333; white-space:normal; }
 .portfolio-table-wrap { overflow-x:auto; }
+
+.portfolio-change-amount { font-weight:700; }
+.portfolio-change-amount.is-negative { color:#b3261e; }
+.portfolio-table tfoot #portfolioTotalBookValues,
+.holding-book-value,
+.option-field[data-field="bookValue"] { font-weight:400; }
+.portfolio-mobile-toggle { display:none; }
+@media (max-width: 800px) {
+  .portfolio-panel, .portfolio-options-panel { min-width:0; }
+  .portfolio-table.portfolio-mobile-ready { display:block; }
+  .portfolio-mobile-ready thead {
+    position:absolute; width:1px; height:1px; padding:0;
+    overflow:hidden; clip-path:inset(50%); white-space:nowrap;
+  }
+  .portfolio-mobile-ready tbody, .portfolio-mobile-ready tfoot { display:block; }
+  .portfolio-mobile-ready tr {
+    display:flex; flex-direction:column; margin:0 0 12px;
+    border:1px solid #d9e2f4; border-radius:8px; overflow:hidden;
+  }
+  .portfolio-table.portfolio-mobile-ready tr > td {
+    display:block; position:static; box-shadow:none; border-top:0;
+    padding:7px 10px; font-size:13px; white-space:normal;
+    overflow-wrap:anywhere; text-align:right;
+  }
+  .portfolio-table.portfolio-mobile-ready tr > td:first-child {
+    background:#edf3ff; text-align:left; font-weight:700;
+  }
+  .portfolio-mobile-ready td[data-mobile-label]::before {
+    content:attr(data-mobile-label); float:left; max-width:48%;
+    margin-right:8px; font-weight:600; text-align:left;
+  }
+  .portfolio-mobile-ready td[data-mobile-label]::after {
+    content:""; display:block; clear:both;
+  }
+  .portfolio-mobile-ready input:not([type=checkbox]),
+  .portfolio-mobile-ready select { max-width:50%; font-size:16px; }
+  .portfolio-table.portfolio-mobile-ready tr > .portfolio-mobile-detail {
+    order:2; background:#f6f8fc;
+  }
+  .portfolio-table.portfolio-mobile-ready tr:not(.portfolio-mobile-expanded) > .portfolio-mobile-detail,
+  .portfolio-table.portfolio-mobile-ready tr > .portfolio-mobile-empty-cell { display:none; }
+  .portfolio-table.portfolio-mobile-ready tr > .portfolio-mobile-toggle {
+    order:1; text-align:left; padding:0; border-bottom:0;
+  }
+  .portfolio-mobile-toggle button {
+    width:100%; min-height:44px; padding:8px 10px; border:0;
+    background:#edf3ff; color:#244c73; font:inherit;
+    font-weight:700; text-align:left; cursor:pointer;
+  }
+}
+
 .portfolio-table { width:100%; border-collapse:collapse; font-size:13px; }
 .portfolio-table th, .portfolio-table td { border-bottom:1px solid #e6e6e6; padding:7px 9px; text-align:right; white-space:nowrap; }
 .portfolio-table th:first-child, .portfolio-table td:first-child { text-align:left; }
+.holdings-table th.portfolio-previous-close { width:10ch; white-space:normal; text-wrap:balance; }
 .holdings-table, .option-table { border-collapse:separate; border-spacing:0; }
 .holdings-table thead th:first-child,
 .holdings-table tbody td:first-child,
@@ -561,7 +612,7 @@ h1 { color: white; text-align: center; background-color: #3A5FCD; }
 .portfolio-table input.portfolio-shares { width:90px; padding:4px 6px; text-align:right; box-sizing:border-box; }
 .portfolio-table input.futures-agreed-price { width:100px; padding:4px 6px; text-align:right; box-sizing:border-box; }
 .portfolio-table input.futures-initial-margin { width:112px; padding:4px 6px; text-align:right; box-sizing:border-box; }
-.portfolio-table td:nth-child(8) { text-align:left; font-size:12px; color:#555; }
+.portfolio-table td:nth-child(6) { text-align:left; font-size:12px; color:#555; }
 .portfolio-unit-label { margin-top:2px; font-size:10px; color:#666; text-align:center; }
 .one-contract-button { margin-top:4px; padding:2px 7px; border:1px solid #9eb6ce; border-radius:4px; background:#edf5ff; color:#244c73; font-size:10px; cursor:pointer; }
 .one-contract-button:hover, .one-contract-button:focus { background:#dcecff; }
@@ -978,6 +1029,7 @@ function updateMatrixHistoryTitle() {
 updateMatrixHistoryTitle();
 
 document.getElementById("corrPeriod").addEventListener("change", () => {
+  updateMobilePortfolioStatsLabels();
   updateMatrixHistoryTitle();
   saveCurrentSettings();
   updateSaveDefaultsState();
@@ -1024,7 +1076,7 @@ document.getElementById("portfolioCsvFile").addEventListener("change", async eve
     if (!writeSavedPortfolios(portfolios)) return;
     refreshSavedPortfolioList(name);
     document.getElementById("portfolioName").value = name;
-    setPortfolioStorageStatus(`Imported “${name}”. Click Load to open it.`);
+    loadPortfolio();
   } catch (error) {
     setPortfolioStorageStatus(`CSV import failed: ${error.message}`);
   } finally { input.value = ""; }
@@ -1296,6 +1348,7 @@ function getCurrentSettings() {
 function applySettings(settings) {
   const s = settings || FACTORY_DEFAULTS;
   document.getElementById("corrPeriod").value = s.period || FACTORY_DEFAULTS.period;
+  updateMobilePortfolioStatsLabels();
 
   const fxSet = new Set(s.fx || []);
   document.querySelectorAll(".fx-check").forEach(cb => cb.checked = fxSet.has(cb.value));
@@ -3646,6 +3699,13 @@ function renderPortfolioOptions() {
       <td><button type="button" class="option-price" data-index="${index}">Price</button> <button type="button" class="option-chart" data-asset="${escapeHtml(option.underlying)}" title="View underlying price chart">📈</button> ${securityNewsLink(option.underlying)} <button type="button" class="option-gamma" data-index="${index}" title="Open this option in the Gamma Ladder">Gamma Ladder</button> <button type="button" class="option-remove" data-index="${index}">Remove</button></td>
     </tr>`).join("");
 
+  Array.from(body.rows).forEach((row, index) => {
+    const option = portfolioOptions[index];
+    prepareMobilePortfolioRow(row, JSON.stringify([
+      option.underlying, option.tradeDate, option.expiry, option.strike, option.optionType, index
+    ]));
+  });
+
   body.querySelectorAll(".option-exclude").forEach(input => {
     input.addEventListener("change", () => {
       const option = portfolioOptions[Number(input.closest("tr").dataset.optionIndex)];
@@ -3780,6 +3840,50 @@ function colourPortfolioNumbers(elements) {
   });
 }
 
+
+function updateMobilePortfolioStatsLabels(buttons = document.querySelectorAll(".portfolio-mobile-toggle button")) {
+  const period = document.getElementById("corrPeriod").value;
+  buttons.forEach(button => {
+    button.textContent = `Other stats (${period} obs)`;
+  });
+}
+
+// Use the existing cells and controls in both layouts, including editable book values.
+function prepareMobilePortfolioRow(row, key) {
+  const table = row.closest("table");
+  const headings = Array.from(table.tHead.rows[0].cells);
+  const bookColumn = headings.findIndex(heading => heading.textContent.trim() === "Book Value (USD)");
+  let column = 0;
+  Array.from(row.cells).forEach(cell => {
+    const label = headings[column]?.textContent.trim();
+    if (cell.colSpan === 1 && column > 0 && label) cell.dataset.mobileLabel = label;
+    if (column >= bookColumn) cell.classList.add("portfolio-mobile-detail");
+    if (cell.colSpan > 1 && column > 0 && !cell.textContent.trim()) {
+      cell.classList.add("portfolio-mobile-empty-cell");
+    }
+    column += cell.colSpan;
+  });
+
+  const toggleCell = row.insertCell();
+  toggleCell.className = "portfolio-mobile-toggle";
+  toggleCell.colSpan = headings.length;
+  const button = document.createElement("button");
+  button.type = "button";
+  toggleCell.appendChild(button);
+  updateMobilePortfolioStatsLabels([button]);
+  const update = () => {
+    const expanded = table.mobileExpandedRows.has(key);
+    row.classList.toggle("portfolio-mobile-expanded", expanded);
+    button.setAttribute("aria-expanded", String(expanded));
+  };
+  table.mobileExpandedRows ??= new Set();
+  button.addEventListener("click", () => {
+    if (!table.mobileExpandedRows.delete(key)) table.mobileExpandedRows.add(key);
+    update();
+  });
+  update();
+}
+
 function renderPortfolioTable() {
   const body = document.getElementById("portfolioBody");
   const summary = document.getElementById("portfolioSummary");
@@ -3794,7 +3898,9 @@ function renderPortfolioTable() {
     const stickySummary = document.getElementById("matrixPortfolioSummary");
     if (stickySummary) stickySummary.textContent = "";
     body.innerHTML = `<tr><td colspan="21" class="portfolio-empty">No selected securities with current prices are available.</td></tr>`;
-    document.getElementById("portfolioTotalChange").textContent = "—";
+    const totalChangeCell = document.getElementById("portfolioTotalChange");
+    totalChangeCell.textContent = "—";
+    totalChangeCell.classList.remove("is-negative", "portfolio-number-positive", "portfolio-number-negative");
     document.getElementById("portfolioTotalChangePct").textContent = "—";
     const totalValueCell = document.getElementById("portfolioTotalMarketValue");
     if (totalValueCell) totalValueCell.textContent = "—";
@@ -3915,14 +4021,15 @@ function renderPortfolioTable() {
             marketFxRate
           )}</td>
       <td><input class="portfolio-shares" data-asset="${row.asset}" type="number" ${isFuturesAsset(row.asset) ? "" : 'min="0"'} step="${isFuturesAsset(row.asset) ? contractFactor(row.asset) : 1}" value="${formatShares(displayedHoldingUnits(row.asset, row.shares))}"><div class="portfolio-unit-label">${isFuturesAsset(row.asset) ? `${formatShares(row.shares)} contract${Math.abs(row.shares) === 1 ? "" : "s"} · units (+ bought / − sold)` : "Shares"}</div>${isFuturesAsset(row.asset) ? `<button type="button" class="one-contract-button" data-asset="${row.asset}" data-change="1" title="Add one bought contract (${formatShares(contractFactor(row.asset))} units)">+1 contract</button> <button type="button" class="one-contract-button" data-asset="${row.asset}" data-change="-1" title="Add one sold contract (-${formatShares(contractFactor(row.asset))} units)">−1 contract</button>` : ""}</td>
-      <td>${futuresHolding ? `<input class="futures-agreed-price" data-asset="${row.asset}" type="number" min="0" step="any" placeholder="Required" value="${Number(portfolioFuturesAgreedPrices[row.asset]) > 0 ? Number(portfolioFuturesAgreedPrices[row.asset]) : ""}">` : "—"}</td>
-      <td>${futuresHolding ? `<input class="futures-initial-margin" data-asset="${row.asset}" type="number" min="0" step="0.01" value="${futuresInitialMargin(row.asset, row.shares).toFixed(2)}" title="Editable total initial margin in USD">` : "—"}</td>
       <td title="USD price change per share or underlying futures unit">${Number.isFinite(row.price) && eodPrice > 0 ? formatMoney(row.price - (isFuturesAsset(row.asset) ? futuresEodUnitPrice(row.asset, eodPrice) : eodPrice)) : "—"}</td>
       <td class="portfolio-number-neutral">${Number.isFinite(eodValue) ? formatMoney(eodValue) : "—"}</td>
       <td class="portfolio-number-neutral">${Number.isFinite(row.marketValue) ? formatMoney(row.marketValue) : "Enter agreed price"}</td>
-      <td>${Number.isFinite(row.marketValue) && Number.isFinite(eodValue) ? formatMoney(row.marketValue - eodValue) : "—"}</td>
+      <td class="portfolio-change-amount${row.marketValue - eodValue < 0 ? " is-negative" : ""}">${Number.isFinite(row.marketValue) && Number.isFinite(eodValue) ? formatMoney(row.marketValue - eodValue) : "—"}</td>
       <td>${Number.isFinite(row.marketValue) && Number.isFinite(eodValue) && eodValue !== 0 ? `${((row.marketValue - eodValue) / Math.abs(eodValue) * 100).toFixed(2)}%` : "—"}</td>
-      <td><input class="holding-book-value" data-asset="${escapeHtml(row.asset)}" type="number" step="any" placeholder="Enter value" style="width:110px" value="${enteredBookValue(portfolioBookValues[row.asset]) ?? ""}" title="Total USD book value, adjusted as you prefer"></td>
+      <td>${futuresHolding ? '<input class="futures-book-na" type="text" value="N/A" disabled aria-label="Book Value is not applicable to futures" title="Use Futures agreed price and Futures initial margin">' : `<input class="holding-book-value" data-asset="${escapeHtml(row.asset)}" type="number" step="any" placeholder="Enter value" style="width:110px" value="${enteredBookValue(portfolioBookValues[row.asset]) ?? ""}" title="Total USD book value, adjusted as you prefer">`}</td>
+      <td>${futuresHolding ? `<input class="futures-agreed-price" data-asset="${row.asset}" type="number" min="0" step="any" placeholder="Required" value="${Number(portfolioFuturesAgreedPrices[row.asset]) > 0 ? Number(portfolioFuturesAgreedPrices[row.asset]) : ""}">` : "—"}</td>
+      <td>${futuresHolding ? `<input class="futures-initial-margin" data-asset="${row.asset}" type="number" min="0" step="0.01" value="${futuresInitialMargin(row.asset, row.shares).toFixed(2)}" title="Editable total initial margin in USD">` : "—"}</td>
+
       ${bookValueChangeCells(row.marketValue, portfolioBookValues[row.asset])}
       <td class="portfolio-number-neutral">${volatilityText}</td>
       <td class="portfolio-number-neutral">${dividendYieldText}</td>
@@ -3931,15 +4038,16 @@ function renderPortfolioTable() {
       <td>${securityBetaText}</td>
       <td>${securityInflationBetaText}</td>
     `;
-    colourPortfolioNumbers(Array.from(tr.cells).slice(7));
+    colourPortfolioNumbers(Array.from(tr.cells).slice(5));
     const priceChange = Number.isFinite(row.price) && eodPrice > 0
       ? row.price - (isFuturesAsset(row.asset) ? futuresEodUnitPrice(row.asset, eodPrice) : eodPrice)
       : NaN;
     // Colour from the number directly, independent of browser currency formatting.
-    const priceChangeCell = tr.cells[7];
+    const priceChangeCell = tr.cells[5];
     priceChangeCell.classList.remove("portfolio-number-positive", "portfolio-number-negative");
     priceChangeCell.style.color = priceChange > 0 ? "#137333" : priceChange < 0 ? "#b3261e" : "#000";
     body.appendChild(tr);
+    prepareMobilePortfolioRow(tr, row.asset);
   });
 
   body.querySelectorAll(".portfolio-exclude").forEach(input => {
@@ -4018,7 +4126,10 @@ function renderPortfolioTable() {
   if (totalValueCell) totalValueCell.textContent = formatMoney(totalMarketValue);
   const totalEodCell = document.getElementById("portfolioTotalEodValue");
   if (totalEodCell) totalEodCell.textContent = completeEodValues ? formatMoney(totalEodValue) : "—";
-  document.getElementById("portfolioTotalChange").textContent = completeEodValues ? formatMoney(totalMarketValue - totalEodValue) : "—";
+  const totalChangeCell = document.getElementById("portfolioTotalChange");
+  const totalChange = totalMarketValue - totalEodValue;
+  totalChangeCell.textContent = completeEodValues ? formatMoney(totalChange) : "—";
+  totalChangeCell.classList.toggle("is-negative", completeEodValues && totalChange < 0);
   document.getElementById("portfolioTotalChangePct").textContent = completeEodValues && totalEodValue !== 0 ? `${((totalMarketValue - totalEodValue) / Math.abs(totalEodValue) * 100).toFixed(2)}%` : "—";
   const totalMarginCell = document.getElementById("portfolioTotalInitialMargin");
   if (totalMarginCell) {
@@ -5149,6 +5260,12 @@ async function initializeRiskSnapCorrelationsPage() {
   restoreActiveSelectionAndLoad();
 }
 
+const mobileHoldingsTable = document.querySelector(".holdings-table");
+prepareMobilePortfolioRow(mobileHoldingsTable.tFoot.rows[0], "subtotal");
+document.querySelectorAll(".holdings-table, .option-table").forEach(table => {
+  table.classList.add("portfolio-mobile-ready");
+});
+
 initializeRiskSnapCorrelationsPage();
 
 function debounce(fn, ms) { let t; return (...args) => { clearTimeout(t); t = setTimeout(() => fn(...args), ms); }; }
@@ -5166,3 +5283,5 @@ document.querySelectorAll(".security-range").forEach(button => {
   });
 });
 </script>
+
+<style>.futures-book-na{width:110px;background:#e9ecef!important;color:#777!important;border:1px solid #ccd0d5;cursor:not-allowed;}</style>
