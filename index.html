@@ -1507,8 +1507,6 @@ div.c {
       <div class="rs-ticker-result-heading">
         <h3 id="rs-ticker-name"></h3>
         <a id="rs-ticker-news" target="_blank" rel="noopener noreferrer">News</a>
-        <a id="rs-ticker-overnight" href="https://www.tradingview.com/symbols/NASDAQ-NVDA/"
-           target="_blank" rel="noopener noreferrer" hidden>Overnight chart on TradingView</a>
       </div>
       <dl class="rs-ticker-facts">
         <div><dt>Market cap</dt><dd data-rs-fact="marketCap">—</dd></div>
@@ -1516,6 +1514,7 @@ div.c {
         <div><dt>EOD price <small id="rs-ticker-eod-date"></small></dt><dd data-rs-fact="eod">—</dd></div>
         <div><dt>Previous close</dt><dd data-rs-fact="previousClose">—</dd></div>
         <div><dt>Market price</dt><dd data-rs-fact="market">—</dd></div>
+        <div id="rs-ticker-premarket" hidden><dt>Last Yahoo premarket quote</dt><dd data-rs-fact="premarket">—</dd></div>
         <div><dt id="rs-ticker-change-label">Price change per share/unit</dt><dd data-rs-fact="change">—</dd></div>
         <div><dt id="rs-ticker-change-percent-label">Price change (%)</dt><dd data-rs-fact="percent">—</dd></div>
       </dl>
@@ -1580,8 +1579,7 @@ div.c {
 #rs-ticker-perp { margin: 12px 0 0; }
 #rs-ticker-perp-title small { font-size: 12px; font-weight: 400; }
 .rs-ticker-result-heading { display:flex; align-items:center; flex-wrap:wrap; column-gap:8px; }
-#rs-ticker-news, #rs-ticker-overnight { font-size:13px; }
-#rs-ticker-news { white-space:nowrap; }
+#rs-ticker-news { font-size:13px; white-space:nowrap; }
 .rs-ticker-facts { display:grid; grid-template-columns:repeat(auto-fit,minmax(125px,1fr)); gap:8px; margin:0; }
 .rs-ticker-facts div { background:#fff7df; border:1px solid #d0bc87; border-radius:6px; padding:7px; }
 .rs-ticker-facts dt { font-size:12px; }
@@ -2212,7 +2210,6 @@ async function rsReadKospiPerp() {
   const lookupResult = document.getElementById("rs-ticker-result");
   const lookupName = document.getElementById("rs-ticker-name");
   const lookupNews = document.getElementById("rs-ticker-news");
-  const lookupOvernight = document.getElementById("rs-ticker-overnight");
   const facts = Object.fromEntries([...lookupResult.querySelectorAll("[data-rs-fact]")]
     .map(node => [node.dataset.rsFact, node]));
   const quoteEndpoint = endpoint.replace("/asset_history", "/latest_prices");
@@ -2389,7 +2386,6 @@ async function rsReadKospiPerp() {
     lookupName.textContent = name === symbol ? symbol : `${name} (${symbol})`;
     lookupNews.href = `https://news.google.com/search?q=${encodeURIComponent(`${symbol} stock`)}&hl=en-CA&gl=CA&ceid=CA:en`;
     lookupNews.title = `Open external news for ${symbol}`;
-    lookupOvernight.hidden = symbol !== "NVDA";
     if (panel.parentNode === chartSlot && selectedSymbol === symbol) {
       selectedName = name;
       title.textContent = `${name} History`;
@@ -2426,6 +2422,17 @@ async function rsReadKospiPerp() {
     facts.eod.textContent = money(eod);
     facts.previousClose.textContent = money(previous);
     facts.market.textContent = money(market);
+    const premarket = payload.pre_market_prices?.[symbol];
+    const hasPremarket = Number.isFinite(premarket) && premarket > 0;
+    document.getElementById("rs-ticker-premarket").hidden = !hasPremarket;
+    const premarketPercent = payload.pre_market_change_percents?.[symbol];
+    const premarketChange = Number.isFinite(premarketPercent)
+      ? ` (${formatNumber(premarketPercent / 100, {
+          style: "percent", minimumFractionDigits: 2, maximumFractionDigits: 2,
+          signDisplay: "exceptZero"
+        })})`
+      : "";
+    facts.premarket.textContent = hasPremarket ? `${money(premarket)}${premarketChange}` : "—";
     facts.change.textContent = money(change, { ...priceOptions, signDisplay: "exceptZero" });
     facts.percent.textContent = formatNumber(percent, {
       style: "percent", maximumFractionDigits: 2, signDisplay: "exceptZero"
@@ -3178,6 +3185,7 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
 .rs-top10-table tfoot th,.rs-top10-table tfoot td{font-weight:700;border-top:2px solid #acb9cc;}
 .rs-top10-company{display:block;font-weight:600;min-width:120px;}
 .rs-top10-symbol{font-size:11px;color:#5a6c80;}
+.rs-top10-premarket{display:block;margin-top:4px;font-size:11px;}
 .rs-top10-company-chart { margin-inline-start: 6px; }
 #rs-top10-chart-slot .rs-market-chart-panel { margin: 12px 0 0; }
 #rs-top10-status,#rs-top10-note,#rs-top10-source{font:12px/1.45 Arial,sans-serif;}
@@ -3293,6 +3301,8 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
    ...row,
    price,
    price_currency: quotes.currencies?.[symbol],
+   premarket_price: quotes.pre_market_prices?.[symbol],
+   premarket_change_percent: quotes.pre_market_change_percents?.[symbol],
    change_percent: isNumber(price) && isNumber(close) && close > 0 ? (price / close - 1) * 100 : null
   };
  }
@@ -3302,6 +3312,19 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
    minimumFractionDigits: 2, maximumFractionDigits: row.price < 1 ? 8 : 2
   });
   return row.price_currency ? price + ' ' + row.price_currency : price;
+ }
+ function appendPremarket(cell, row) {
+  if (!isNumber(row.premarket_price) || row.premarket_price <= 0) return;
+  const quote = document.createElement('small');
+  quote.className = 'rs-top10-premarket';
+  const price = displayPrice({ price: row.premarket_price, price_currency: row.price_currency });
+  quote.textContent = 'Premarket ' + price;
+  if (isNumber(row.premarket_change_percent)) {
+   const change = document.createElement('span');
+   displayChange(change, row.premarket_change_percent);
+   quote.append(' (', change, ')');
+  }
+  cell.append(quote);
  }
  function tsxSnapshot() {
   return {
@@ -3343,7 +3366,15 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
      }
      company.append(chart);
     }
-    const marketCap=document.createElement('td');marketCap.textContent=cap(row.market_cap);const change=document.createElement('td');displayChange(change,row.change_percent);const price=document.createElement('td');price.textContent=displayPrice(row);tr.append(rank,company,marketCap,price,change);fragment.append(tr);
+    const marketCap = document.createElement('td');
+    marketCap.textContent = cap(row.market_cap);
+    const price = document.createElement('td');
+    price.textContent = displayPrice(row);
+    if (!coins) appendPremarket(price, row);
+    const change = document.createElement('td');
+    displayChange(change, row.change_percent);
+    tr.append(rank, company, marketCap, price, change);
+    fragment.append(tr);
    });
    body.replaceChildren(fragment);
    const exchange = exchangeCap(equityCard?.dataset.exchangeCap);
@@ -3415,6 +3446,8 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
    }
    document.getElementById('rs-top10-note').textContent = coins ? data.note :
     (data.note || '') + ' Price and daily change use the latest available regular-session Yahoo Finance quote, compared with its previous close. Market caps come from the ranking source. The total row weights daily changes by the displayed market caps. The weighted change requires all ten market caps and daily changes.'
+    + (rows.some(row => isNumber(row.premarket_price) && row.premarket_price > 0)
+       ? ' Premarket shows the last quote reported by Yahoo Finance where available.' : '')
     + (equityCard ? ' The exchange percentage divides the Top 10 market cap by the exchange capitalization shown on the card, using USD for both amounts.' : '');
    const source=document.getElementById('rs-top10-source');source.replaceChildren();try{const url=new URL(data.source_url);if(url.protocol==='https:'){const a=document.createElement('a');a.href=url.href;a.textContent='Data source: '+url.hostname;a.target='_blank';a.rel='noopener noreferrer';source.append(a);}}catch{}
   } catch (error) {
