@@ -3356,6 +3356,8 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
    ...row,
    price,
    price_currency: quotes.currencies?.[symbol],
+   overnight_price: quotes.overnight_quotes?.[symbol]?.price,
+   overnight_time: quotes.overnight_quotes?.[symbol]?.time,
    after_hours_price: quotes.post_market_prices?.[symbol],
    after_hours_change_percent: quotes.post_market_change_percents?.[symbol],
    premarket_price: quotes.pre_market_prices?.[symbol],
@@ -3432,6 +3434,17 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
     if (!coins) {
      appendSessionQuote(price, row, 'Premarket', row.premarket_price, row.premarket_change_percent);
      appendSessionQuote(price, row, 'After hours', row.after_hours_price, row.after_hours_change_percent);
+     const overnightTime = new Date(row.overnight_time);
+     if (Number.isFinite(overnightTime.getTime())) {
+      const overnightChange = isNumber(row.price) && row.price > 0
+       ? (row.overnight_price / row.price - 1) * 100 : null;
+      appendSessionQuote(price, row, 'Overnight', row.overnight_price, overnightChange);
+      if (isNumber(row.overnight_price) && row.overnight_price > 0) {
+       price.lastElementChild.title = overnightTime.toLocaleString("en-CA", {
+        timeZone: "America/Toronto", timeZoneName: "short"
+       });
+      }
+     }
     }
     const change = document.createElement('td');
     displayChange(change, row.change_percent);
@@ -3484,7 +3497,7 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
      const response = await fetch('https://surface-203178530029.northamerica-northeast2.run.app/latest_prices', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ symbols: [...new Set(symbols)], include_post_market: true }),
+      body: JSON.stringify({ symbols: [...new Set(symbols)], include_post_market: true, include_overnight: group !== 'tsx' }),
       signal: AbortSignal.any([current.signal, AbortSignal.timeout(15000)])
      });
      if (response.ok) quotes = await response.json();
