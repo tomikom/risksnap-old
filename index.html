@@ -1513,8 +1513,9 @@ div.c {
         <div><dt>Market cap</dt><dd data-rs-fact="marketCap">—</dd></div>
         <div><dt>Trailing P/E</dt><dd data-rs-fact="trailingPE">—</dd></div>
         <div><dt>EOD price <small id="rs-ticker-eod-date"></small></dt><dd data-rs-fact="eod">—</dd></div>
-        <div><dt>Previous close</dt><dd data-rs-fact="previousClose">—</dd></div>
+        <div><dt>Previous close</dt><dd data-rs-fact="previousClose">—</dd><small id="rs-ticker-previous-close-time" hidden></small></div>
         <div><dt>Market price</dt><dd data-rs-fact="market">—</dd></div>
+        <div id="rs-ticker-overnight" hidden><dt>Yahoo overnight price</dt><dd data-rs-fact="overnight">—</dd></div>
         <div id="rs-ticker-after-hours" hidden><dt>Last Yahoo after-hours quote</dt><dd data-rs-fact="afterHours">—</dd></div>
         <div id="rs-ticker-premarket" hidden><dt>Last Yahoo premarket quote</dt><dd data-rs-fact="premarket">—</dd></div>
         <div><dt id="rs-ticker-change-label">Price change per share/unit</dt><dd data-rs-fact="change">—</dd></div>
@@ -2380,7 +2381,7 @@ async function rsReadKospiPerp() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ symbols: [symbol], include_fundamentals: true })
     });
-    const intraday = fetchJson(`${intradayEndpoint}?symbol=${encodeURIComponent(symbol)}`);
+    const intraday = fetchJson(`${intradayEndpoint}?symbol=${encodeURIComponent(symbol)}&overnight=1`);
     const stockData = Promise.allSettled([quote, intraday]);
     void loadPerpQuote(symbol, request, stockData).catch(() => {});
     lookupData = { symbol, quote, intraday };
@@ -2433,6 +2434,21 @@ async function rsReadKospiPerp() {
     facts.trailingPE.textContent = formatNumber(payload.trailing_pes?.[symbol], { maximumFractionDigits: 2 });
     facts.eod.textContent = money(eod);
     facts.previousClose.textContent = money(previous);
+    const previousCloseNote = document.getElementById("rs-ticker-previous-close-time");
+    const previousCloseTime = new Date(!lastSession && day.eod_time ? day.eod_time : undefined);
+    let previousCloseLabel = "";
+    if (Number.isFinite(previous)) {
+      if (Number.isFinite(previousCloseTime.getTime())) {
+        previousCloseLabel = previousCloseTime.toLocaleString("en-CA", {
+          timeZone: day.timezone || "America/Toronto", month: "short", day: "numeric",
+          hour: "numeric", minute: "2-digit", timeZoneName: "short"
+        });
+      } else if (stock && ["America/New_York", "America/Toronto"].includes(day.timezone)) {
+        previousCloseLabel = "Usually 4:00 p.m. ET";
+      }
+    }
+    previousCloseNote.textContent = previousCloseLabel;
+    previousCloseNote.hidden = !previousCloseLabel;
     facts.market.textContent = money(market);
     const premarket = payload.pre_market_prices?.[symbol];
     const hasPremarket = Number.isFinite(premarket) && premarket > 0;
@@ -2462,6 +2478,16 @@ async function rsReadKospiPerp() {
     document.getElementById("rs-ticker-after-hours").hidden = !hasAfterPrice;
     facts.afterHours.textContent = hasAfterPrice
       ? [money(afterPrice), ...afterDetails].join(" · ") : "—";
+    const overnightPrice = day.overnight?.price;
+    const overnightTime = new Date(day.overnight?.time);
+    const hasOvernight = Number.isFinite(overnightPrice) && Number.isFinite(overnightTime.getTime());
+    document.getElementById("rs-ticker-overnight").hidden = !day.overnight_session_open && !hasOvernight;
+    facts.overnight.textContent = hasOvernight
+      ? `${money(overnightPrice)} · ${overnightTime.toLocaleString(undefined, {
+          timeZone: "America/Toronto", month: "short", day: "numeric",
+          hour: "numeric", minute: "2-digit", timeZoneName: "short"
+        })}`
+      : "No overnight price from Yahoo yet";
     facts.change.textContent = money(change, { ...priceOptions, signDisplay: "exceptZero" });
     facts.percent.textContent = formatNumber(percent, {
       style: "percent", maximumFractionDigits: 2, signDisplay: "exceptZero"
@@ -3225,7 +3251,7 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
  <div class="rs-top10-head"><h2 id="rs-top10-title">Top 10 companies</h2></div>
  <div class="rs-top10-actions"><button id="rs-top10-refresh" type="button">Refresh</button><button id="rs-top10-close" type="button">Close</button></div>
  <p id="rs-top10-status" role="status" aria-live="polite"></p>
- <div class="rs-top10-scroll"><table class="rs-top10-table"><thead><tr><th>#</th><th id="rs-top10-asset-heading">Company / symbol</th><th id="rs-top10-cap-heading">Market cap</th><th scope="col">Price</th><th id="rs-top10-change-heading">Daily change</th></tr></thead><tbody id="rs-top10-body"></tbody><tfoot id="rs-top10-summary"></tfoot></table></div>
+ <div class="rs-top10-scroll"><table class="rs-top10-table"><thead><tr><th>#</th><th id="rs-top10-asset-heading">Company / symbol</th><th id="rs-top10-cap-heading">Market cap</th><th scope="col">Price</th><th id="rs-top10-change-heading">Regular session<br>vs. previous close</th></tr></thead><tbody id="rs-top10-body"></tbody><tfoot id="rs-top10-summary"></tfoot></table></div>
  <div id="rs-top10-chart-slot"></div>
  <p id="rs-top10-note"></p><p id="rs-top10-source"></p>
 </dialog>
@@ -3400,7 +3426,9 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
     const marketCap = document.createElement('td');
     marketCap.textContent = cap(row.market_cap);
     const price = document.createElement('td');
-    price.textContent = displayPrice(row);
+    price.textContent = !coins && isNumber(row.price)
+      ? 'Regular session ' + displayPrice(row)
+      : displayPrice(row);
     if (!coins) {
      appendSessionQuote(price, row, 'Premarket', row.premarket_price, row.premarket_change_percent);
      appendSessionQuote(price, row, 'After hours', row.after_hours_price, row.after_hours_change_percent);
@@ -3497,7 +3525,7 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
  }
  function open(group,button){active=group;opener=button;body.replaceChildren();summary.replaceChildren();document.getElementById('rs-top10-title').textContent='Top 10 — '+group[1];
   document.getElementById('rs-top10-asset-heading').textContent=group[0]==='coins'?'Coin / symbol':'Company / symbol';
-  document.getElementById('rs-top10-change-heading').textContent=group[0]==='coins'?'24h change':'Daily change';document.getElementById('rs-top10-note').textContent='';document.getElementById('rs-top10-source').replaceChildren();if(!dialog.open)dialog.showModal();update();clearInterval(timer);timer=setInterval(update,300000);}
+  document.getElementById('rs-top10-change-heading').textContent=group[0]==='coins'?'24h change':'Regular session vs. previous close';document.getElementById('rs-top10-note').textContent='';document.getElementById('rs-top10-source').replaceChildren();if(!dialog.open)dialog.showModal();update();clearInterval(timer);timer=setInterval(update,300000);}
  document.querySelectorAll('#rs-global-markets-grid .rs-market-card,#rs-market-indicators-grid .rs-market-card').forEach(card=>{
   const group=groups[card.dataset.symbol||card.dataset.indicator];if(!group)return;
   const button=document.createElement('button');button.type='button';button.className='rs-top10-button';button.textContent=group[2]||'Top 10 companies';button.setAttribute('aria-haspopup','dialog');button.setAttribute('aria-label',button.textContent+' — '+group[1]);button.onclick=()=>open(group,button);card.querySelector('.rs-market-card__links')?.append(button);
