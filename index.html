@@ -3243,7 +3243,7 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
 .rs-top10-premarket{display:block;margin-top:4px;font-size:11px;}
 .rs-top10-company-chart { margin-inline-start: 6px; }
 #rs-top10-chart-slot .rs-market-chart-panel { margin: 12px 0 0; }
-#rs-top10-status,#rs-top10-note,#rs-top10-source{font:12px/1.45 Arial,sans-serif;}
+#rs-top10-status,#rs-top10-note,#rs-top10-source,#rs-top10-session-hours{font:12px/1.45 Arial,sans-serif;}
 .rs-top10-up{color:#137333;}.rs-top10-down{color:#b3261e;}
 @media(max-width:600px){.rs-top10-button{min-height:44px;}#rs-top10-dialog{padding:12px;}.rs-top10-table th,.rs-top10-table td{padding:8px 4px;font-size:12px;}}
 </style>
@@ -3253,6 +3253,8 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
  <p id="rs-top10-status" role="status" aria-live="polite"></p>
  <div class="rs-top10-scroll"><table class="rs-top10-table"><thead><tr><th>#</th><th id="rs-top10-asset-heading">Company / symbol</th><th id="rs-top10-cap-heading">Market cap</th><th scope="col">Price</th><th id="rs-top10-change-heading">Regular session<br>vs. previous close</th></tr></thead><tbody id="rs-top10-body"></tbody><tfoot id="rs-top10-summary"></tfoot></table></div>
  <div id="rs-top10-chart-slot"></div>
+ <p id="rs-top10-session-hours" hidden><strong>U.S. equity trading hours (ET)</strong><br>
+ Premarket 4:00–9:30 a.m. · Regular session 9:30 a.m.–4:00 p.m. · After hours 4:00–8:00 p.m. · Daily pause 8:00–9:00 p.m. · Overnight 9:00 p.m.–4:00 a.m. the next day</p>
  <p id="rs-top10-note"></p><p id="rs-top10-source"></p>
 </dialog>
 <script>
@@ -3538,6 +3540,7 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
  }
  function open(group,button){active=group;opener=button;body.replaceChildren();summary.replaceChildren();document.getElementById('rs-top10-title').textContent='Top 10 — '+group[1];
   document.getElementById('rs-top10-asset-heading').textContent=group[0]==='coins'?'Coin / symbol':'Company / symbol';
+  document.getElementById('rs-top10-session-hours').hidden = ['coins', 'tsx'].includes(group[0]);
   document.getElementById('rs-top10-change-heading').textContent=group[0]==='coins'?'24h change':'Regular session vs. previous close';document.getElementById('rs-top10-note').textContent='';document.getElementById('rs-top10-source').replaceChildren();if(!dialog.open)dialog.showModal();update();clearInterval(timer);timer=setInterval(update,300000);}
  document.querySelectorAll('#rs-global-markets-grid .rs-market-card,#rs-market-indicators-grid .rs-market-card').forEach(card=>{
   const group=groups[card.dataset.symbol||card.dataset.indicator];if(!group)return;
