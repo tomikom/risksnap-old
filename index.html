@@ -3251,10 +3251,8 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
  <div class="rs-top10-head"><h2 id="rs-top10-title">Top 10 companies</h2></div>
  <div class="rs-top10-actions"><button id="rs-top10-refresh" type="button">Refresh</button><button id="rs-top10-close" type="button">Close</button></div>
  <p id="rs-top10-status" role="status" aria-live="polite"></p>
- <div class="rs-top10-scroll"><table class="rs-top10-table"><thead><tr><th>#</th><th id="rs-top10-asset-heading">Company / symbol</th><th id="rs-top10-cap-heading">Market cap</th><th scope="col">Price</th><th id="rs-top10-change-heading">Regular session<br>vs. previous close</th></tr></thead><tbody id="rs-top10-body"></tbody><tfoot id="rs-top10-summary"></tfoot></table></div>
+ <div class="rs-top10-scroll"><table class="rs-top10-table"><thead><tr><th>#</th><th id="rs-top10-asset-heading">Company / symbol</th><th id="rs-top10-cap-heading">Market cap</th><th scope="col">Price</th><th id="rs-top10-change-heading">Close<br>vs. previous close</th></tr></thead><tbody id="rs-top10-body"></tbody><tfoot id="rs-top10-summary"></tfoot></table></div>
  <div id="rs-top10-chart-slot"></div>
- <p id="rs-top10-session-hours" hidden><strong>U.S. equity trading hours (ET)</strong><br>
- Premarket 4:00–9:30 a.m. · Regular session 9:30 a.m.–4:00 p.m. · After hours 4:00–8:00 p.m. · Daily pause 8:00–9:00 p.m. · Overnight 9:00 p.m.–4:00 a.m. the next day</p>
  <p id="rs-top10-note"></p><p id="rs-top10-source"></p>
 </dialog>
 <script>
@@ -3352,17 +3350,20 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
  }
  function companyQuote(row, symbol, quotes) {
   const regular = quotes.quote_fields?.[symbol] === 'regularMarketPrice';
-  const price = regular ? (quotes.regular_market_prices?.[symbol] ?? quotes.prices?.[symbol]) : null;
+  const price = quotes.regular_market_prices?.[symbol] ?? (regular ? quotes.prices?.[symbol] : null);
   const close = quotes.previous_closes?.[symbol];
   return {
    ...row,
    price,
    price_currency: quotes.currencies?.[symbol],
+   close_time: quotes.regular_market_times?.[symbol],
    overnight_price: quotes.overnight_quotes?.[symbol]?.price,
    overnight_time: quotes.overnight_quotes?.[symbol]?.time,
    after_hours_price: quotes.post_market_prices?.[symbol],
+   after_hours_time: quotes.post_market_times?.[symbol],
    after_hours_change_percent: quotes.post_market_change_percents?.[symbol],
    premarket_price: quotes.pre_market_prices?.[symbol],
+   premarket_time: quotes.pre_market_times?.[symbol],
    premarket_change_percent: quotes.pre_market_change_percents?.[symbol],
    change_percent: isNumber(price) && isNumber(close) && close > 0 ? (price / close - 1) * 100 : null
   };
@@ -3374,7 +3375,31 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
   });
   return row.price_currency ? price + ' ' + row.price_currency : price;
  }
- function appendSessionQuote(cell, row, label, sessionPrice, percent) {
+ const usEquityGroups = new Set(['dow', 'sp500', 'nasdaq', 'energy', 'crypto']);
+ const easternClock = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'America/New_York', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+ });
+ const easternQuoteTime = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'America/New_York', month: 'short', day: 'numeric',
+  hour: 'numeric', minute: '2-digit', timeZoneName: 'short'
+ });
+ function extendedSession(now) {
+  const { weekday, hour, minute } = Object.fromEntries(
+   easternClock.formatToParts(now).map(({ type, value }) => [type, value])
+  );
+  const minutes = Number(hour) * 60 + Number(minute);
+  const weekdaySession = weekday !== 'Sat' && weekday !== 'Sun';
+  if (weekdaySession && minutes >= 240 && minutes < 570) return 'premarket';
+  if (weekdaySession && minutes >= 960 && minutes < 1200) return 'after_hours';
+  if ((minutes >= 1260 && weekday !== 'Fri' && weekday !== 'Sat') ||
+      (minutes < 240 && weekdaySession)) return 'overnight';
+  return null;
+ }
+ function quoteTime(value) {
+  const time = new Date(value);
+  return value && Number.isFinite(time.getTime()) ? easternQuoteTime.format(time) : 'Time unavailable';
+ }
+ function appendSessionQuote(cell, row, label, sessionPrice, percent, time) {
   if (!isNumber(sessionPrice) || sessionPrice <= 0) return;
   const quote = document.createElement('small');
   quote.className = 'rs-top10-premarket';
@@ -3385,6 +3410,7 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
    displayChange(change, percent);
    quote.append(' (', change, ')');
   }
+  quote.append(' · ' + quoteTime(time));
   cell.append(quote);
  }
  function tsxSnapshot() {
@@ -3408,7 +3434,9 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
    }))
   };
  }
- function renderRankings(rows, coins, data, equityCard) {
+ function renderRankings(rows, coins, data, equityCard, group) {
+   const session = usEquityGroups.has(group) ? extendedSession(new Date()) : null;
+   const sessionLabels = { premarket: 'Premarket', after_hours: 'After-Hours', overnight: 'Overnight' };
    const fragment=document.createDocumentFragment();rows.forEach((row,i)=>{
     const tr=document.createElement('tr');const rank=document.createElement('td');rank.textContent=i+1;const company=document.createElement('td');const name=document.createElement('span');name.className='rs-top10-company';name.textContent=row.company;const symbol=document.createElement('span');symbol.className='rs-top10-symbol';symbol.textContent=row.symbol;company.append(name,symbol);
     if (!coins || (typeof row.coin_slug === 'string' && /^[a-z0-9-]+$/.test(row.coin_slug))) {
@@ -3430,23 +3458,18 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
     const marketCap = document.createElement('td');
     marketCap.textContent = cap(row.market_cap);
     const price = document.createElement('td');
-    price.textContent = !coins && isNumber(row.price)
-      ? 'Regular session ' + displayPrice(row)
-      : displayPrice(row);
-    if (!coins) {
-     appendSessionQuote(price, row, 'Premarket', row.premarket_price, row.premarket_change_percent);
-     appendSessionQuote(price, row, 'After hours', row.after_hours_price, row.after_hours_change_percent);
-     const overnightTime = new Date(row.overnight_time);
-     if (Number.isFinite(overnightTime.getTime())) {
-      const overnightChange = isNumber(row.price) && row.price > 0
-       ? (row.overnight_price / row.price - 1) * 100 : null;
-      appendSessionQuote(price, row, 'Overnight', row.overnight_price, overnightChange);
-      if (isNumber(row.overnight_price) && row.overnight_price > 0) {
-       price.lastElementChild.title = overnightTime.toLocaleString("en-CA", {
-        timeZone: "America/Toronto", timeZoneName: "short"
-       });
-      }
-     }
+    price.textContent = coins ? displayPrice(row) : 'Close ' + displayPrice(row);
+    if (!coins && isNumber(row.price)) {
+     const time = document.createElement('small');
+     time.className = 'rs-top10-premarket';
+     time.textContent = quoteTime(row.close_time);
+     price.append(time);
+    }
+    if (session) {
+     const sessionPrice = row[session + '_price'];
+     const percent = session === 'overnight' && isNumber(row.price) && row.price > 0
+      ? (sessionPrice / row.price - 1) * 100 : row[session + '_change_percent'];
+     appendSessionQuote(price, row, sessionLabels[session], sessionPrice, percent, row[session + '_time']);
     }
     const change = document.createElement('td');
     displayChange(change, row.change_percent);
@@ -3489,7 +3512,7 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
    if (current !== controller || active?.[0] !== group) return;
    const equityCard = opener?.closest('#rs-global-markets-grid .rs-market-card');
    let rows = data.rows.map(row => coins ? row : {...row, price: null, change_percent: null});
-   renderRankings(rows, coins, data, equityCard);
+   renderRankings(rows, coins, data, equityCard, group);
    if (usingSnapshot) status.textContent = 'Live TSX rankings unavailable. Showing a November 2026 snapshot while quotes load.';
    let quoteTimestamp;
    if (!coins) {
@@ -3510,7 +3533,7 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
     rows = rows.map((row, index) => companyQuote(row, symbols[index], quotes));
     quoteTimestamp = quotes.timestamp;
    }
-   if (!coins) renderRankings(rows, coins, data, equityCard);
+   if (!coins) renderRankings(rows, coins, data, equityCard, group);
    const date=new Date(data.retrieved_at);status.textContent=usingSnapshot ? 'Live TSX rankings unavailable. Showing a November 2026 snapshot.' : (data.stale?'Previous snapshot — ':'Retrieved ')+(Number.isNaN(date.getTime())?'time unavailable':date.toLocaleString())+'. '+(data.warning||'Refreshes every 5 minutes while open.');
    if (coins) {
     status.textContent = 'Oldest quote as of ' + new Date(data.quoted_at).toLocaleString()
@@ -3523,10 +3546,7 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
    }
    document.getElementById('rs-top10-note').textContent = coins ? data.note :
     (data.note || '') + ' Price and daily change use the latest available regular-session Yahoo Finance quote, compared with its previous close. Market caps come from the ranking source. The total row weights daily changes by the displayed market caps. The weighted change requires all ten market caps and daily changes.'
-    + (rows.some(row => isNumber(row.premarket_price) && row.premarket_price > 0)
-       ? ' Premarket shows the last quote reported by Yahoo Finance where available.' : '')
-    + (rows.some(row => isNumber(row.after_hours_price) && row.after_hours_price > 0)
-       ? ' After-hours change is measured from the regular-session close.' : '')
+    + (usEquityGroups.has(group) ? ' U.S. extended-hours quotes appear during the corresponding Eastern Time window when the feed supplies a price. Times are quote timestamps.' : '')
     + (equityCard ? ' The exchange percentage divides the Top 10 market cap by the exchange capitalization shown on the card, using USD for both amounts.' : '');
    const source=document.getElementById('rs-top10-source');source.replaceChildren();try{const url=new URL(data.source_url);if(url.protocol==='https:'){const a=document.createElement('a');a.href=url.href;a.textContent='Data source: '+url.hostname;a.target='_blank';a.rel='noopener noreferrer';source.append(a);}}catch{}
   } catch (error) {
@@ -3540,8 +3560,7 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
  }
  function open(group,button){active=group;opener=button;body.replaceChildren();summary.replaceChildren();document.getElementById('rs-top10-title').textContent='Top 10 — '+group[1];
   document.getElementById('rs-top10-asset-heading').textContent=group[0]==='coins'?'Coin / symbol':'Company / symbol';
-  document.getElementById('rs-top10-session-hours').hidden = ['coins', 'tsx'].includes(group[0]);
-  document.getElementById('rs-top10-change-heading').textContent=group[0]==='coins'?'24h change':'Regular session vs. previous close';document.getElementById('rs-top10-note').textContent='';document.getElementById('rs-top10-source').replaceChildren();if(!dialog.open)dialog.showModal();update();clearInterval(timer);timer=setInterval(update,300000);}
+  document.getElementById('rs-top10-change-heading').textContent=group[0]==='coins'?'24h change':'Close vs. previous close';document.getElementById('rs-top10-note').textContent='';document.getElementById('rs-top10-source').replaceChildren();if(!dialog.open)dialog.showModal();update();clearInterval(timer);timer=setInterval(update,300000);}
  document.querySelectorAll('#rs-global-markets-grid .rs-market-card,#rs-market-indicators-grid .rs-market-card').forEach(card=>{
   const group=groups[card.dataset.symbol||card.dataset.indicator];if(!group)return;
   const button=document.createElement('button');button.type='button';button.className='rs-top10-button';button.textContent=group[2]||'Top 10 companies';button.setAttribute('aria-haspopup','dialog');button.setAttribute('aria-label',button.textContent+' — '+group[1]);button.onclick=()=>open(group,button);card.querySelector('.rs-market-card__links')?.append(button);
