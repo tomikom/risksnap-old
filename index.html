@@ -2435,20 +2435,18 @@ async function rsReadKospiPerp() {
     facts.eod.textContent = money(eod);
     facts.previousClose.textContent = money(previous);
     const previousCloseNote = document.getElementById("rs-ticker-previous-close-time");
-    const previousCloseTime = new Date(!lastSession && day.eod_time ? day.eod_time : undefined);
-    let previousCloseLabel = "";
-    if (Number.isFinite(previous)) {
-      if (Number.isFinite(previousCloseTime.getTime())) {
-        previousCloseLabel = previousCloseTime.toLocaleString("en-CA", {
-          timeZone: day.timezone || "America/Toronto", month: "short", day: "numeric",
-          hour: "numeric", minute: "2-digit", timeZoneName: "short"
-        });
-      } else if (stock && ["America/New_York", "America/Toronto"].includes(day.timezone)) {
-        previousCloseLabel = "Usually 4:00 p.m. ET";
-      }
+    const exchangeDate = new Intl.DateTimeFormat("en-CA", {
+      timeZone: day.timezone || "America/New_York", year: "numeric", month: "2-digit", day: "2-digit"
+    });
+    const eodTime = new Date(day.eod_time ?? NaN);
+    const closeDate = (day.eod_time && Number.isFinite(eodTime.getTime()) ? exchangeDate.format(eodTime) : "")
+      || reportedEodDate || (lastSession && Number.isFinite(sessionTime.getTime()) ? exchangeDate.format(sessionTime) : "");
+    const previousCloseDate = lastSession ? payload.previous_close_dates?.[symbol] : closeDate;
+    previousCloseNote.textContent = Number.isFinite(previous) && previousCloseDate ? dateLabel(previousCloseDate) : "";
+    previousCloseNote.hidden = !previousCloseNote.textContent;
+    if (Number.isFinite(previous) && !previousCloseDate) {
+      void fillPreviousCloseDate(symbol, previous, lastSession, closeDate, request, previousCloseNote);
     }
-    previousCloseNote.textContent = previousCloseLabel;
-    previousCloseNote.hidden = !previousCloseLabel;
     facts.market.textContent = money(market);
     const premarket = payload.pre_market_prices?.[symbol];
     const hasPremarket = Number.isFinite(premarket) && premarket > 0;
@@ -2508,6 +2506,30 @@ async function rsReadKospiPerp() {
     const date = new Date(`${value}T00:00:00`);
     return Number.isNaN(date.getTime()) ? String(value || "") : date.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "2-digit" });
   };
+
+  async function fillPreviousCloseDate(symbol, price, lastSession, closeDate, request, note) {
+    try {
+      const range = "3m";
+      const history = cache.get(`${symbol}|${range}`) || await fetchJson(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ symbol, range }),
+        signal: AbortSignal.timeout(10000)
+      });
+      const rows = Array.isArray(history) ? history : history.rows || history.history || history.data || [];
+      const sessions = rows.filter(row => /^\d{4}-\d{2}-\d{2}$/.test(row.date || row.Date || ""))
+        .sort((a, b) => (a.date || a.Date).localeCompare(b.date || b.Date));
+      const candidate = lastSession
+        ? (closeDate ? sessions.findLast(row => (row.date || row.Date) < closeDate) : sessions.at(-2))
+        : sessions.at(-1);
+      const historicalPrice = Number(candidate?.price ?? candidate?.value);
+      if (request !== lookupRequest || !Number.isFinite(historicalPrice) || Math.abs(historicalPrice - price) > 0.005) return;
+      note.textContent = dateLabel(candidate.date || candidate.Date);
+      note.hidden = false;
+    } catch {
+      // Leave the date blank when a matching close cannot be verified.
+    }
+  }
 
   function draw(rows, label, labelDate = dateLabel) {
     container.innerHTML = "";
@@ -3350,20 +3372,23 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
  }
  function companyQuote(row, symbol, quotes) {
   const regular = quotes.quote_fields?.[symbol] === 'regularMarketPrice';
-  const price = quotes.regular_market_prices?.[symbol] ?? (regular ? quotes.prices?.[symbol] : null);
+  const regularPrice = quotes.regular_market_prices?.[symbol] ?? (regular ? quotes.prices?.[symbol] : null);
+  const eodPrice = quotes.eod_prices?.[symbol];
+  const price = regularPrice ?? eodPrice;
   const close = quotes.previous_closes?.[symbol];
   return {
    ...row,
    price,
    price_currency: quotes.currencies?.[symbol],
-   close_time: quotes.regular_market_times?.[symbol],
+   close_time: isNumber(regularPrice) ? quotes.regular_market_times?.[symbol] : null,
+   close_date: (!isNumber(regularPrice) || regularPrice === eodPrice)
+    ? (quotes.eod_dates?.[symbol] ?? quotes.price_dates?.[symbol]) : null,
    overnight_price: quotes.overnight_quotes?.[symbol]?.price,
    overnight_time: quotes.overnight_quotes?.[symbol]?.time,
    after_hours_price: quotes.post_market_prices?.[symbol],
    after_hours_time: quotes.post_market_times?.[symbol],
    after_hours_change_percent: quotes.post_market_change_percents?.[symbol],
    premarket_price: quotes.pre_market_prices?.[symbol],
-   premarket_time: quotes.pre_market_times?.[symbol],
    premarket_change_percent: quotes.pre_market_change_percents?.[symbol],
    change_percent: isNumber(price) && isNumber(close) && close > 0 ? (price / close - 1) * 100 : null
   };
@@ -3383,6 +3408,14 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
   timeZone: 'America/New_York', month: 'short', day: 'numeric',
   hour: 'numeric', minute: '2-digit', timeZoneName: 'short'
  });
+ const closeDateFormat = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'America/New_York', month: 'short', day: 'numeric', year: 'numeric'
+ });
+ function closeDateLabel(row) {
+  const time = new Date(row.close_time ?? NaN);
+  const date = Number.isFinite(time.getTime()) ? time : new Date(row.close_date + 'T12:00:00Z');
+  return Number.isFinite(date.getTime()) ? closeDateFormat.format(date) : '';
+ }
  function extendedSession(now) {
   const { weekday, hour, minute } = Object.fromEntries(
    easternClock.formatToParts(now).map(({ type, value }) => [type, value])
@@ -3410,7 +3443,7 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
    displayChange(change, percent);
    quote.append(' (', change, ')');
   }
-  quote.append(' · ' + quoteTime(time));
+  if (label !== 'Premarket') quote.append(' · ' + quoteTime(time));
   cell.append(quote);
  }
  function tsxSnapshot() {
@@ -3459,10 +3492,11 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
     marketCap.textContent = cap(row.market_cap);
     const price = document.createElement('td');
     price.textContent = coins ? displayPrice(row) : 'Close ' + displayPrice(row);
-    if (!coins && isNumber(row.price)) {
+    const closeDate = coins || !isNumber(row.price) ? '' : closeDateLabel(row);
+    if (closeDate) {
      const time = document.createElement('small');
      time.className = 'rs-top10-premarket';
-     time.textContent = quoteTime(row.close_time);
+     time.textContent = closeDate;
      price.append(time);
     }
     if (session) {
@@ -3546,7 +3580,7 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
    }
    document.getElementById('rs-top10-note').textContent = coins ? data.note :
     (data.note || '') + ' Price and daily change use the latest available regular-session Yahoo Finance quote, compared with its previous close. Market caps come from the ranking source. The total row weights daily changes by the displayed market caps. The weighted change requires all ten market caps and daily changes.'
-    + (usEquityGroups.has(group) ? ' U.S. extended-hours quotes appear during the corresponding Eastern Time window when the feed supplies a price. Times are quote timestamps.' : '')
+    + (usEquityGroups.has(group) ? ' U.S. extended-hours quotes appear during the corresponding Eastern Time window when the feed supplies a price. After-hours and overnight times are quote timestamps.' : '')
     + (equityCard ? ' The exchange percentage divides the Top 10 market cap by the exchange capitalization shown on the card, using USD for both amounts.' : '');
    const source=document.getElementById('rs-top10-source');source.replaceChildren();try{const url=new URL(data.source_url);if(url.protocol==='https:'){const a=document.createElement('a');a.href=url.href;a.textContent='Data source: '+url.hostname;a.target='_blank';a.rel='noopener noreferrer';source.append(a);}}catch{}
   } catch (error) {
