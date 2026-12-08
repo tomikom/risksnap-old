@@ -2531,6 +2531,15 @@ async function rsReadKospiPerp() {
     }
   }
 
+  function chartQuotePrice(value) {
+    const magnitude = Math.abs(value);
+    return value.toLocaleString(undefined, {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: magnitude > 0 && magnitude < 0.01 ? 8 : 2,
+      notation: magnitude > 0 && magnitude < 0.00000001 ? "scientific" : "standard"
+    });
+  }
+
   function draw(rows, label, labelDate = dateLabel) {
     container.innerHTML = "";
     const clean = (rows || []).map(row => ({ date: String(row.date || row.Date || ""), latest: !!row.latest, price: Number(row.price ?? row.value ?? row.Breakeven10Y) }))
@@ -2572,7 +2581,7 @@ async function rsReadKospiPerp() {
       const row = clean[index], xx = x(index), yy = y(row.price);
       hoverLine.setAttribute("x1", xx); hoverLine.setAttribute("x2", xx); hoverLine.setAttribute("visibility", "visible");
       hoverPoint.setAttribute("cx", xx); hoverPoint.setAttribute("cy", yy); hoverPoint.setAttribute("visibility", "visible");
-      tip.innerHTML = `<strong>${safe(label)}</strong><br>${safe(labelDate(row.date))}${row.latest ? " · latest available quote" : ""}<br>${safe(row.price.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }))}`;
+      tip.innerHTML = `<strong>${safe(label)}</strong><br>${safe(labelDate(row.date))}${row.latest ? " · latest available quote" : ""}<br>${safe(chartQuotePrice(row.price))}`;
       tip.style.display = "block";
       const chartRect = container.getBoundingClientRect();
       const cx = (rect.left - chartRect.left) + (xx / width) * rect.width;
@@ -2656,7 +2665,7 @@ async function rsReadKospiPerp() {
       const ok = draw(rows, name);
       const clean = (rows || []).filter(row => row && (row.date || row.Date) && Number.isFinite(Number(row.price ?? row.value ?? row.Breakeven10Y)));
       const quoteSummary = latestQuote
-        ? ` · Latest available quote ${latestQuote.price.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} (retrieved ${dateLabel(latestQuote.date)})`
+        ? ` · Latest available quote ${chartQuotePrice(latestQuote.price)} (retrieved ${dateLabel(latestQuote.date)})`
         : (isBreakeven ? "" : " · latest quote unavailable");
       status.textContent = ok && clean.length
         ? `${dateLabel(clean[0].date || clean[0].Date)} to ${dateLabel(clean[clean.length - 1].date || clean[clean.length - 1].Date)} · ${clean.length - (latestQuote ? 1 : 0)} EOD observations${quoteSummary}`
