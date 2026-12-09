@@ -3779,6 +3779,26 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
    ytd_return: (price / byDate.get(baseDate) - 1) * 100
   };
  }
+ const tsxReturnCacheKey = 'risksnap:tsx-ytd-returns:2026-12-09:v1';
+ let tsxReturnCache;
+ function savedTsxReturns() {
+  if (tsxReturnCache) return tsxReturnCache;
+  try {
+   const saved = JSON.parse(localStorage.getItem(tsxReturnCacheKey));
+   if (saved?.rows?.length === 10 && saved.date && Number.isFinite(saved.checked)) {
+    tsxReturnCache = saved;
+   }
+  } catch {
+   // Storage may be disabled or contain an older format.
+  }
+  return tsxReturnCache;
+ }
+ function showTsxReturns(ranking) {
+  renderRankings(ranking.rows, false, { market_cap_currency: 'CAD' }, null, 'tsx-return');
+  status.textContent = ranking.date + ' close · Ranked ' + ranking.checked + ' of ' + tsxConstituents.length
+   + ' constituents' + (ranking.timedOut ? ' before the request timed out' : '')
+   + '. Select Refresh to recalculate.';
+ }
  async function updateTsxReturns(current) {
   const year = Number(new Intl.DateTimeFormat('en-CA', {
    year: 'numeric', timeZone: 'America/Toronto'
@@ -3817,9 +3837,22 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
   const currentRows = ranked.filter(row => row.close_date === date);
   if (currentRows.length < 10) throw new Error('Fewer than 10 constituents have comparable price histories. Try Refresh.');
   currentRows.sort((a, b) => b.ytd_return - a.ytd_return || a.symbol.localeCompare(b.symbol));
-  renderRankings(currentRows.slice(0, 10), false, { market_cap_currency: 'CAD' }, null, 'tsx-return');
-  status.textContent = date + ' close · Ranked ' + currentRows.length + ' of ' + tsxConstituents.length
-   + ' constituents with comparable quotes' + (current.signal.aborted ? ' before the request timed out.' : '.');
+  const ranking = {
+   rows: currentRows.slice(0, 10), date, checked: currentRows.length, timedOut: current.signal.aborted
+  };
+  const saved = savedTsxReturns();
+  if (saved && (saved.date > date || (saved.date === date && saved.checked > ranking.checked))) {
+   showTsxReturns(saved);
+   status.textContent += ' The refresh returned less complete data.';
+   return;
+  }
+  tsxReturnCache = ranking;
+  try {
+   localStorage.setItem(tsxReturnCacheKey, JSON.stringify(ranking));
+  } catch {
+   // Keep the ranking available for the current page even without storage.
+  }
+  showTsxReturns(ranking);
  }
  function sp500ReturnSnapshot() {
   return {
@@ -3896,10 +3929,18 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
    if (!coins && group !== 'sp500-return' && group !== 'tsx-return') summary.replaceChildren(companySummary(rows, exchange, data.market_cap_currency, Boolean(equityCard)));
    document.getElementById('rs-top10-cap-heading').textContent='Market cap ('+data.market_cap_currency+')';
  }
- async function update(){
+ async function update(forceTsxRefresh = false){
   if(!active||document.hidden)return;
   controller?.abort();const current=new AbortController();controller=current;const group=active[0];
   const coins = group === 'coins';
+  if (group === 'tsx-return' && !forceTsxRefresh) {
+   const saved = savedTsxReturns();
+   if (saved) {
+    showTsxReturns(saved);
+    refresh.disabled = false;
+    return;
+   }
+  }
   refresh.disabled=true;status.textContent=coins?'Refreshing coin rankings…':'Refreshing company rankings…';
   const timeout=setTimeout(()=>current.abort(),coins?12000:group==='tsx-return'?180000:90000);
   try{
@@ -4019,7 +4060,7 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
   }
   card.addEventListener('click',event=>{if(!event.target.closest('button,a,input,select'))open(group,button);});
  });
- refresh.onclick=update;document.getElementById('rs-top10-close').onclick=close;dialog.addEventListener('cancel',event=>{event.preventDefault();close();});dialog.addEventListener('click',event=>{if(event.target===dialog){const r=dialog.getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)close();}});
+ refresh.onclick=()=>update(true);document.getElementById('rs-top10-close').onclick=close;dialog.addEventListener('cancel',event=>{event.preventDefault();close();});dialog.addEventListener('click',event=>{if(event.target===dialog){const r=dialog.getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)close();}});
  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&active&&active[0]!=='tsx-return')update();});window.addEventListener('pagehide',()=>{clearInterval(timer);controller?.abort();});window.addEventListener('pageshow',()=>{if(active&&active[0]!=='tsx-return'){clearInterval(timer);timer=setInterval(update,300000);update();}});
 })();
 </script>
