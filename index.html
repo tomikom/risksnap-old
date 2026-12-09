@@ -3544,6 +3544,283 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
    }))
   };
  }
+ const tsxConstituents = [
+  ["RY.TO", "Royal Bank Of Canada"],
+  ["TD.TO", "Toronto Dominion Bank"],
+  ["SHOP.TO", "Shopify Inc."],
+  ["BMO.TO", "Bank Of Montreal"],
+  ["ENB.TO", "Enbridge Inc"],
+  ["BNS.TO", "Bank Of Nova Scotia"],
+  ["CM.TO", "Canadian Imperial Bank Of Commerce"],
+  ["CNQ.TO", "CANADIAN NATURAL RESOURCES Ltd"],
+  ["BN.TO", "Brookfield Corp Ltd."],
+  ["AEM.TO", "Agnico Eagle Mines Ltd"],
+  ["CP.TO", "Canadian Pacific Kansas City Ltd"],
+  ["SU.TO", "Suncor Energy Inc"],
+  ["MFC.TO", "Manulife Financial Corp"],
+  ["TRP.TO", "Tc Energy Corp"],
+  ["CNR.TO", "Canadian National Railway Co"],
+  ["WPM.TO", "Wheaton Precious Metals Corp."],
+  ["ABX.TO", "Barrick Mining Corp"],
+  ["NA.TO", "National Bank of Canada"],
+  ["FNV.TO", "FRANCO NEVADA Corp"],
+  ["WCN.TO", "Waste Connections, Inc."],
+  ["CSU.TO", "Constellation Software Inc."],
+  ["ATD.TO", "Alimentation Couche-Tard Inc."],
+  ["DOL.TO", "Dollarama Inc."],
+  ["SLF.TO", "Sun Life Financial Inc"],
+  ["FFH.TO", "Fairfax Financial Holdings Ltd"],
+  ["CVE.TO", "Cenovus Energy Inc."],
+  ["POW.TO", "Power Corporation of Canada Subordinate Voting Shares"],
+  ["IFC.TO", "Intact Financial Corporation"],
+  ["NTR.TO", "Nutrien Ltd."],
+  ["FTS.TO", "Fortis Inc."],
+  ["PPL.TO", "Pembina Pipeline Corp"],
+  ["CCO.TO", "Cameco Corp"],
+  ["QSR.TO", "Restaurant Brands International Inc."],
+  ["BIP-UN.TO", "Brookfield Infrastructure Partners Inc. Class A Subordinate Voting Shares"],
+  ["L.TO", "Loblaw Companies Limited"],
+  ["TECK-B.TO", "Teck Resources Ltd"],
+  ["CLS.TO", "Celestica Inc"],
+  ["K.TO", "Kinross Gold Corp"],
+  ["BBD-B.TO", "Bombardier Inc. Class B Subordinate Voting Shares"],
+  ["BAM.TO", "Brookfield Asset Management Ltd."],
+  ["BCE.TO", "Bce Inc"],
+  ["WSP.TO", "WSP Global Inc."],
+  ["IMO.TO", "Imperial Oil Ltd"],
+  ["RBA.TO", "Rb Global Inc."],
+  ["GWO.TO", "Great-West Lifeco Inc."],
+  ["TOU.TO", "Tourmaline Oil Corp"],
+  ["GIB-A.TO", "Cgi Inc"],
+  ["EMA.TO", "Emera Inc"],
+  ["T.TO", "Telus Corp"],
+  ["MG.TO", "Magna International Inc"],
+  ["PAAS.TO", "Pan American Silver Corp"],
+  ["WCP.TO", "Whitecap Resources Inc."],
+  ["TRI.TO", "Thomson Reuters Corp"],
+  ["RCI-B.TO", "Rogers Communications Inc"],
+  ["MRU.TO", "Metro Inc."],
+  ["GFL.TO", "GFL Environmental Inc."],
+  ["IAG.TO", "iA Financial Corporation Inc."],
+  ["FM.TO", "First Quantum Minerals Ltd."],
+  ["H.TO", "Hydro One Ltd"],
+  ["WN.TO", "George Weston Limited"],
+  ["LUN.TO", "Lundin Mining Corporation"],
+  ["X.TO", "TMX Group Limited"],
+  ["ALA.TO", "AltaGas Ltd."],
+  ["AGI.TO", "Alamos Gold Inc"],
+  ["EQX.TO", "Equinox Gold Corp."],
+  ["KEY.TO", "Keyera Corp."],
+  ["TIH.TO", "Toromont Industries Ltd."],
+  ["ATRL.TO", "AtkinsRéalis Group Inc."],
+  ["IMG.TO", "Iamgold Corp"],
+  ["ATZ.TO", "Aritzia Inc."],
+  ["CCL-B.TO", "CCL Industries Inc. Unlimited Class B Non-Voting Shares"],
+  ["STN.TO", "Stantec Inc"],
+  ["CAE.TO", "Cae Inc"],
+  ["CPX.TO", "Capital Power Corp"],
+  ["HBM.TO", "Hudbay Minerals Inc."],
+  ["ELD.TO", "Eldorado Gold Corp"],
+  ["FTT.TO", "Finning International Inc."],
+  ["GMIN.TO", "G Mining Ventures Corp."],
+  ["DSG.TO", "Descartes Systems Group Inc"],
+  ["BEP-UN.TO", "Brookfield Renewable Partners L.P."],
+  ["CTC-A.TO", "Canadian Tire Corporation Limited Class A Non-Voting Shares"],
+  ["SOBO.TO", "South Bow Corp"],
+  ["SAP.TO", "Saputo Inc."],
+  ["DPM.TO", "DPM Metals Inc."],
+  ["TFII.TO", "TFI International Inc."],
+  ["LUG.TO", "Lundin Gold Inc."],
+  ["OR.TO", "OR Royalties Inc."],
+  ["FSV.TO", "FirstService Corp"],
+  ["BB.TO", "BLACKBERRY Ltd"],
+  ["QBR-B.TO", "Quebecor Inc. Class B Subordinate Voting Shares"],
+  ["AG.TO", "First Majestic Silver Corp"],
+  ["BTO.TO", "B2gold Corp"],
+  ["GIL.TO", "Gildan Activewear Inc."],
+  ["OGC.TO", "OceanaGold Corp"],
+  ["TVE.TO", "Tamarack Valley Energy Ltd."],
+  ["PSK.TO", "PrairieSky Royalty Ltd"],
+  ["EFN.TO", "Element Fleet Management Corp."],
+  ["OTEX.TO", "Open Text Corp"],
+  ["SSRM.TO", "Ssr Mining Inc."],
+  ["CSH-UN.TO", "Chartwell Retirement Residences"],
+  ["MDA.TO", "MDA Space Ltd."],
+  ["DSV.TO", "Discovery Mining Ltd."],
+  ["CU.TO", "Canadian Utilities Limited Class A Non-Voting Shares"],
+  ["NXE.TO", "NexGen Energy Ltd."],
+  ["DFY.TO", "Definity Financial Corporation"],
+  ["IGM.TO", "IGM Financial Inc."],
+  ["MX.TO", "Methanex Corp"],
+  ["EIF.TO", "Exchange Income Corporation"],
+  ["ACO-X.TO", "ATCO Ltd. Class I Non-voting Shares"],
+  ["ONEX.TO", "ONEX Corporation Subordinate Voting Shares"],
+  ["KXS.TO", "Kinaxis Inc."],
+  ["NPI.TO", "Northland Power Inc."],
+  ["TXR.TO", "Torex Resources Inc."],
+  ["REI-UN.TO", "RioCan Real Estate Investment Trust"],
+  ["CS.TO", "Capstone Copper Corp."],
+  ["KNT.TO", "K92 Mining Inc."],
+  ["EMP-A.TO", "Empire Company Limited Non-Voting Class A Shares"],
+  ["GEI.TO", "Gibson Energy Inc"],
+  ["AC.TO", "Air Canada Voting and Variable Voting Shares"],
+  ["AQN.TO", "Algonquin Power & Utilities Corp."],
+  ["CIGI.TO", "Colliers International Group Inc."],
+  ["TA.TO", "Transalta Corp"],
+  ["CG.TO", "Centerra Gold Inc."],
+  ["GRT-UN.TO", "Granite Real Estate Investment Trust"],
+  ["WFG.TO", "West Fraser Timber Co., Ltd"],
+  ["SKE.TO", "Skeena Resources Ltd"],
+  ["IVN.TO", "Ivanhoe Mines Ltd."],
+  ["PEY.TO", "Peyto Exploration & Development Corp."],
+  ["FCR-UN.TO", "First Capital Real Estate Investment Trust"],
+  ["CAR-UN.TO", "Canadian Apartment Properties Real Estate Investment Trust"],
+  ["AYA.TO", "Aya Gold & Silver Inc."],
+  ["MAU.TO", "Montage Gold Corp."],
+  ["BDT.TO", "Bird Construction Inc."],
+  ["CHP-UN.TO", "Choice Properties Real Estate Investment Trust"],
+  ["ARIS.TO", "Aris Mining Corp"],
+  ["CEU.TO", "CES Energy Solutions Corp."],
+  ["RUS.TO", "Russel Metals Inc."],
+  ["TPZ.TO", "Topaz Energy Corp."],
+  ["ARE.TO", "Aecon Group Inc."],
+  ["WDO.TO", "Wesdome Gold Mines Ltd."],
+  ["PBH.TO", "PREMIUM BRANDS HOLDINGS Corp"],
+  ["BTE.TO", "Baytex Energy Corp."],
+  ["FVI.TO", "Fortuna Mining Corp."],
+  ["SRU-UN.TO", "SmartCentres Real Estate Investment Trust"],
+  ["SJ.TO", "Stella-Jones Inc."],
+  ["DIR-UN.TO", "Dream Industrial Real Estate Investment Trust"],
+  ["EFX.TO", "Enerflex Ltd."],
+  ["LNR.TO", "Linamar Corporation"],
+  ["AAUC.TO", "Allied Gold Corp"],
+  ["BHC.TO", "Bausch Health Companies Inc."],
+  ["DOO.TO", "BRP Inc."],
+  ["ERO.TO", "Ero Copper Corp."],
+  ["TKO.TO", "Trekor Metals Ltd"],
+  ["TFPM.TO", "Triple Flag Precious Metals Corp."],
+  ["VNP.TO", "5N Plus Inc."],
+  ["EDR.TO", "Endeavour Silver Corp"],
+  ["SII.TO", "Sprott Inc."],
+  ["BYD.TO", "Boyd Group Services Inc."],
+  ["PMZ-UN.TO", "Primaris Real Estate Investment Trust"],
+  ["SEA.TO", "Seabridge Gold Inc"],
+  ["BDGI.TO", "Badger Infrastructure Solutions Ltd."],
+  ["NWC.TO", "North West Co Inc."],
+  ["BBUC.TO", "Brookfield Business Corp"],
+  ["EQB.TO", "EQB Inc."],
+  ["EXE.TO", "Extendicare Inc."],
+  ["SDE.TO", "Spartan Delta Corp."],
+  ["MTL.TO", "Mullen Group Ltd."],
+  ["HR-UN.TO", "H&R Real Estate Investment Trust"],
+  ["ALS.TO", "Altius Minerals Corporation"],
+  ["SCR.TO", "Strathcona Resources Ltd."],
+  ["IPCO.TO", "International Petroleum Corporation"],
+  ["NGEX.TO", "NGEx Minerals Ltd."],
+  ["POU.TO", "Paramount Resources Ltd. Class A Common Shares"],
+  ["SVM.TO", "Silvercorp Metals Inc"],
+  ["DML.TO", "Denison Mines Corp."],
+  ["FRU.TO", "Freehold Royalties Ltd."],
+  ["SIA.TO", "Sienna Senior Living Inc."],
+  ["BEI-UN.TO", "Boardwalk Real Estate Investment Trust"],
+  ["VET.TO", "Vermilion Energy Inc."],
+  ["AAV.TO", "Advantage Energy Ltd."],
+  ["KEL.TO", "Kelt Exploration Ltd."],
+  ["NFI.TO", "NFI Group Inc."],
+  ["MFI.TO", "Maple Leaf Foods Inc."],
+  ["EFR.TO", "Energy Fuels Inc"],
+  ["KMP-UN.TO", "Killam Apartment Real Estate Investment Trust"],
+  ["PPTA.TO", "Perpetua Resources Corp."],
+  ["ATS.TO", "ATS Corp"],
+  ["RCH.TO", "Richelieu Hardware Ltd."],
+  ["TVK.TO", "TerraVest Industries Inc."],
+  ["BIR.TO", "Birchcliff Energy Ltd."],
+  ["CRR-UN.TO", "Crombie Real Estate Investment Trust"],
+  ["PXT.TO", "Parex Resources Inc."],
+  ["CJT.TO", "Cargojet Inc. Common and Variable Voting Shares"],
+  ["SGD.TO", "Snowline Gold Corp."],
+  ["SXGC.TO", "Southern Cross Gold Consolidated Ltd."],
+  ["CCA.TO", "Cogeco Communications Inc. Subordinate Voting Shares"],
+  ["CURA.TO", "Curaleaf Holdings, Inc."],
+  ["LSPD.TO", "Lightspeed Commerce Inc."],
+  ["VZLA.TO", "Vizsla Silver Corp."],
+  ["ABRA.TO", "AbraSilver Resource Corp."],
+  ["AIF.TO", "Altus Group Limited"],
+  ["HPS-A.TO", "Hammond Power Solutions Inc. Class A Subordinate Voting Shares"],
+  ["CRT-UN.TO", "CT Real Estate Investment Trust"],
+  ["TSU.TO", "Trisura Group Ltd."],
+  ["LIF.TO", "Labrador Iron Ore Royalty Corporation"],
+  ["IAU.TO", "i-80 Gold Corp."],
+  ["SPB.TO", "Superior Plus Corp."],
+  ["ASM.TO", "Avino Silver & Gold Mines Ltd"],
+  ["USA.TO", "Americas Gold & Silver Corp"],
+  ["AP-UN.TO", "Allied Properties Real Estate Investment Trust"],
+  ["LAC.TO", "Lithium Americas Corp."],
+  ["TBX.TO", "Tributary Exploration Inc"]
+ ];
+ function tsxPriceReturn(history, year) {
+  const byDate = new Map();
+  for (const row of history) {
+   const date = String(row.date || row.Date || '');
+   const price = Number(row.price ?? row.value);
+   if (/^\d{4}-\d{2}-\d{2}$/.test(date) && Number.isFinite(price) && price > 0) {
+    byDate.set(date, price);
+   }
+  }
+  const dates = [...byDate.keys()].sort();
+  const latestDate = dates.at(-1);
+  const baseDate = dates.findLast(date => date >= (year - 1) + '-12-20' && date < year + '-01-01');
+  if (!latestDate?.startsWith(year + '-') || !baseDate) return null;
+  const price = byDate.get(latestDate);
+  const previous = byDate.get(dates.at(-2));
+  return {
+   price, close_date: latestDate, price_currency: 'CAD',
+   change_percent: previous ? (price / previous - 1) * 100 : null,
+   ytd_return: (price / byDate.get(baseDate) - 1) * 100
+  };
+ }
+ async function updateTsxReturns(current) {
+  const year = Number(new Intl.DateTimeFormat('en-CA', {
+   year: 'numeric', timeZone: 'America/Toronto'
+  }).format(new Date()));
+  let next = 0;
+  let received = 0;
+  const ranked = [];
+  async function loadQuotes() {
+   while (!current.signal.aborted && next < tsxConstituents.length) {
+    const [symbol, company] = tsxConstituents[next++];
+    try {
+     const response = await fetch('https://surface-203178530029.northamerica-northeast2.run.app/asset_history', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ symbol, range: '1y' }),
+      signal: AbortSignal.any([current.signal, AbortSignal.timeout(10000)])
+     });
+     if (response.ok) {
+      const payload = await response.json();
+      const history = Array.isArray(payload) ? payload : payload.rows || payload.history || payload.data || [];
+      const result = tsxPriceReturn(history, year);
+      if (result) ranked.push({ symbol, company, ...result });
+     }
+    } catch {
+     // A missing history reduces the reported coverage.
+    }
+    received++;
+    if (!current.signal.aborted && controller === current) {
+     status.textContent = 'Checking TSX price histories (' + received + '/' + tsxConstituents.length + ')…';
+    }
+   }
+  }
+  await Promise.all(Array.from({ length: 8 }, loadQuotes));
+  if (controller !== current || active?.[0] !== 'tsx-return') return;
+  const date = ranked.map(row => row.close_date).sort().at(-1);
+  const currentRows = ranked.filter(row => row.close_date === date);
+  if (currentRows.length < 10) throw new Error('Fewer than 10 constituents have comparable price histories. Try Refresh.');
+  currentRows.sort((a, b) => b.ytd_return - a.ytd_return || a.symbol.localeCompare(b.symbol));
+  renderRankings(currentRows.slice(0, 10), false, { market_cap_currency: 'CAD' }, null, 'tsx-return');
+  status.textContent = date + ' close · Ranked ' + currentRows.length + ' of ' + tsxConstituents.length
+   + ' constituents with comparable quotes' + (current.signal.aborted ? ' before the request timed out.' : '.');
+ }
  function sp500ReturnSnapshot() {
   return {
    market_cap_currency: 'USD',
@@ -3605,8 +3882,9 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
     }
     const change = document.createElement('td');
     displayChange(change, row.change_percent);
+    marketCap.hidden = group === 'tsx-return';
     tr.append(rank, company, marketCap, price, change);
-    if (group === 'sp500-return') {
+    if (group === 'sp500-return' || group === 'tsx-return') {
      const totalReturn = document.createElement('td');
      displayChange(totalReturn, row.ytd_return);
      tr.append(totalReturn);
@@ -3615,7 +3893,7 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
    });
    body.replaceChildren(fragment);
    const exchange = exchangeCap(equityCard?.dataset.exchangeCap);
-   if (!coins && group !== 'sp500-return') summary.replaceChildren(companySummary(rows, exchange, data.market_cap_currency, Boolean(equityCard)));
+   if (!coins && group !== 'sp500-return' && group !== 'tsx-return') summary.replaceChildren(companySummary(rows, exchange, data.market_cap_currency, Boolean(equityCard)));
    document.getElementById('rs-top10-cap-heading').textContent='Market cap ('+data.market_cap_currency+')';
  }
  async function update(){
@@ -3623,8 +3901,12 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
   controller?.abort();const current=new AbortController();controller=current;const group=active[0];
   const coins = group === 'coins';
   refresh.disabled=true;status.textContent=coins?'Refreshing coin rankings…':'Refreshing company rankings…';
-  const timeout=setTimeout(()=>current.abort(),coins?12000:90000);
+  const timeout=setTimeout(()=>current.abort(),coins?12000:group==='tsx-return'?180000:90000);
   try{
+   if (group === 'tsx-return') {
+    await updateTsxReturns(current);
+    return;
+   }
    const url = coins
     ? 'https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=10&page=1&sparkline=false'
     : 'https://surface-203178530029.northamerica-northeast2.run.app/market_top_companies?group='+encodeURIComponent(group);
@@ -3703,26 +3985,42 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
   finally{clearTimeout(timeout);if(current===controller)refresh.disabled=false;}
  }
  function open(group,button){active=group;opener=button;body.replaceChildren();summary.replaceChildren();document.getElementById('rs-top10-title').textContent=group[0]==='sp500-return' ? group[1] : 'Top 10 — '+group[1];
-  document.getElementById('rs-top10-return-heading').hidden = group[0] !== 'sp500-return';
+  const tsxReturn = group[0] === 'tsx-return';
+  const returnHeading = document.getElementById('rs-top10-return-heading');
+  returnHeading.hidden = !tsxReturn && group[0] !== 'sp500-return';
+  returnHeading.textContent = tsxReturn ? 'YTD price return' : 'YTD total return';
+  document.getElementById('rs-top10-cap-heading').hidden = tsxReturn;
   document.getElementById('rs-top10-asset-heading').textContent=group[0]==='coins'?'Coin / symbol':'Company / symbol';
-  document.getElementById('rs-top10-change-heading').textContent=group[0]==='coins'?'24h change':'Close vs. previous close';document.getElementById('rs-top10-note').textContent='';document.getElementById('rs-top10-source').replaceChildren();if(!dialog.open)dialog.showModal();update();clearInterval(timer);timer=setInterval(update,300000);}
+  document.getElementById('rs-top10-change-heading').textContent=group[0]==='coins'?'24h change':'Close vs. previous close';document.getElementById('rs-top10-note').textContent='';document.getElementById('rs-top10-source').replaceChildren();if(!dialog.open)dialog.showModal();if(tsxReturn){
+   document.getElementById('rs-top10-note').textContent = 'CAD price return since the prior year’s final trading close. Dividends are excluded. Membership is from the December 9, 2026 snapshot. Only companies with a year-end price and a quote for the latest available session are ranked.';
+   const source = document.createElement('a');
+   source.href = 'https://equibles.com/indexes/sp-tsx-composite';
+   source.textContent = 'Constituent source';
+   source.target = '_blank';
+   source.rel = 'noopener noreferrer';
+   document.getElementById('rs-top10-source').append(source);
+  }
+  update();clearInterval(timer);timer=tsxReturn?null:setInterval(update,300000);}
  document.querySelectorAll('#rs-global-markets-grid .rs-market-card,#rs-market-indicators-grid .rs-market-card').forEach(card=>{
   const group=groups[card.dataset.symbol||card.dataset.indicator];if(!group)return;
   const button=document.createElement('button');button.type='button';button.className='rs-top10-button';button.textContent=group[2]||'Top 10 companies';button.setAttribute('aria-haspopup','dialog');button.setAttribute('aria-label',button.textContent+' — '+group[1]);button.onclick=()=>open(group,button);card.querySelector('.rs-market-card__links')?.append(button);
-  if (card.dataset.symbol === '^GSPC') {
+  if (['^GSPC', '^GSPTSE'].includes(card.dataset.symbol)) {
    const returnButton = document.createElement('button');
    returnButton.type = 'button';
    returnButton.className = 'rs-top10-button';
    returnButton.textContent = 'Top Ten Companies by Return';
    returnButton.setAttribute('aria-haspopup', 'dialog');
    returnButton.setAttribute('aria-controls', 'rs-top10-dialog');
-   returnButton.onclick = () => open(['sp500-return', 'Top Ten Companies by Return'], returnButton);
+   const returnGroup = card.dataset.symbol === '^GSPTSE'
+    ? ['tsx-return', 'S&P/TSX Composite by YTD Return']
+    : ['sp500-return', 'Top Ten Companies by Return'];
+   returnButton.onclick = () => open(returnGroup, returnButton);
    card.querySelector('.rs-market-card__links')?.append(returnButton);
   }
   card.addEventListener('click',event=>{if(!event.target.closest('button,a,input,select'))open(group,button);});
  });
  refresh.onclick=update;document.getElementById('rs-top10-close').onclick=close;dialog.addEventListener('cancel',event=>{event.preventDefault();close();});dialog.addEventListener('click',event=>{if(event.target===dialog){const r=dialog.getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)close();}});
- document.addEventListener('visibilitychange',()=>{if(!document.hidden&&active)update();});window.addEventListener('pagehide',()=>{clearInterval(timer);controller?.abort();});window.addEventListener('pageshow',()=>{if(active){clearInterval(timer);timer=setInterval(update,300000);update();}});
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&active&&active[0]!=='tsx-return')update();});window.addEventListener('pagehide',()=>{clearInterval(timer);controller?.abort();});window.addEventListener('pageshow',()=>{if(active&&active[0]!=='tsx-return'){clearInterval(timer);timer=setInterval(update,300000);update();}});
 })();
 </script>
 
