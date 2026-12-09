@@ -19,9 +19,10 @@ title: RiskSnap — Market Risk Analysis
     border-radius: .5rem;
     background: #f2f8ff;
     color: #17283c;
+    font-size: .875rem;
 }
 .rs-market-news h2, .rs-market-news p { margin: 0; }
-.rs-market-news h2 { font-size: 1.2rem; }
+.rs-market-news h2 { font-size: 1.05rem; }
 .rs-market-news ul { margin: .65rem 0 0; padding-inline-start: 1.25rem; }
 .rs-market-news li + li { margin-top: .6rem; }
 .rs-market-news a { color: #124b79; font-weight: 600; }
@@ -3325,10 +3326,10 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
 <style>
 .rs-top10-button{border:1px solid #9aa8c4;border-radius:4px;background:#fff;color:#244b9b;padding:5px 8px;font-size:11px;cursor:pointer;min-height:32px;}
 .rs-market-card__links{flex-wrap:wrap;}
-:is(#rs-top10-dialog,#rs-sp500-return-dialog){width:min(760px,calc(100vw - 28px));max-height:85dvh;overflow:auto;box-sizing:border-box;border:1px solid #acb9cc;border-radius:10px;padding:16px;color:#173248;background:#fff;}
-:is(#rs-top10-dialog,#rs-sp500-return-dialog)::backdrop{background:rgba(0,0,0,.45);}
+#rs-top10-dialog{width:min(760px,calc(100vw - 28px));max-height:85dvh;overflow:auto;box-sizing:border-box;border:1px solid #acb9cc;border-radius:10px;padding:16px;color:#173248;background:#fff;}
+#rs-top10-dialog::backdrop{background:rgba(0,0,0,.45);}
 .rs-top10-head{display:flex;align-items:center;justify-content:space-between;gap:12px;}
-:is(#rs-top10-title,#rs-sp500-return-title){font-size:20px;margin:0;}
+#rs-top10-title{font-size:20px;margin:0;}
 .rs-top10-actions{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0;}
 .rs-top10-actions button{min-height:44px;padding:8px 12px;background:#fff;border:1px solid #9aa8c4;border-radius:5px;color:#244b9b;cursor:pointer;}
 .rs-top10-scroll{overflow-x:auto;}
@@ -3343,38 +3344,15 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
 #rs-top10-chart-slot .rs-market-chart-panel { margin: 12px 0 0; }
 #rs-top10-status,#rs-top10-note,#rs-top10-source,#rs-top10-session-hours{font:12px/1.45 Arial,sans-serif;}
 .rs-top10-up{color:#137333;}.rs-top10-down{color:#b3261e;}
-@media(max-width:600px){.rs-top10-button{min-height:44px;}:is(#rs-top10-dialog,#rs-sp500-return-dialog){padding:12px;}.rs-top10-table th,.rs-top10-table td{padding:8px 4px;font-size:12px;}}
+@media(max-width:600px){.rs-top10-button{min-height:44px;}#rs-top10-dialog{padding:12px;}.rs-top10-table th,.rs-top10-table td{padding:8px 4px;font-size:12px;}}
 </style>
 <dialog id="rs-top10-dialog" aria-labelledby="rs-top10-title">
  <div class="rs-top10-head"><h2 id="rs-top10-title">Top 10 companies</h2></div>
  <div class="rs-top10-actions"><button id="rs-top10-refresh" type="button">Refresh</button><button id="rs-top10-close" type="button">Close</button></div>
  <p id="rs-top10-status" role="status" aria-live="polite"></p>
- <div class="rs-top10-scroll"><table class="rs-top10-table"><thead><tr><th>#</th><th id="rs-top10-asset-heading">Company / symbol</th><th id="rs-top10-cap-heading">Market cap</th><th scope="col">Price</th><th id="rs-top10-change-heading">Close<br>vs. previous close</th></tr></thead><tbody id="rs-top10-body"></tbody><tfoot id="rs-top10-summary"></tfoot></table></div>
+ <div class="rs-top10-scroll"><table class="rs-top10-table"><thead><tr><th>#</th><th id="rs-top10-asset-heading">Company / symbol</th><th id="rs-top10-cap-heading">Market cap</th><th scope="col">Price</th><th id="rs-top10-change-heading">Close<br>vs. previous close</th><th id="rs-top10-return-heading" scope="col" hidden>2026 YTD return</th></tr></thead><tbody id="rs-top10-body"></tbody><tfoot id="rs-top10-summary"></tfoot></table></div>
  <div id="rs-top10-chart-slot"></div>
  <p id="rs-top10-note"></p><p id="rs-top10-source"></p>
-</dialog>
-<dialog id="rs-sp500-return-dialog" aria-labelledby="rs-sp500-return-title">
- <div class="rs-top10-head"><h2 id="rs-sp500-return-title">Top Ten Companies by Return</h2></div>
- <div class="rs-top10-actions"><form method="dialog"><button type="submit">Close</button></form></div>
- <p>S&amp;P 500 total returns through the December 8, 2026 close, measured from the final close of 2025 with dividends reinvested.</p>
- <div class="rs-top10-scroll">
-  <table class="rs-top10-table">
-   <thead><tr><th scope="col">Rank</th><th scope="col">Company / symbol</th><th scope="col">2026 YTD return</th></tr></thead>
-   <tbody>
-    <tr><td>1</td><th scope="row">Moderna <span class="rs-top10-symbol">(MRNA)</span></th><td class="rs-top10-up">+770.4%</td></tr>
-    <tr><td>2</td><th scope="row">Sandisk <span class="rs-top10-symbol">(SNDK)</span></th><td class="rs-top10-up">+202.0%</td></tr>
-    <tr><td>3</td><th scope="row">Dell Technologies <span class="rs-top10-symbol">(DELL)</span></th><td class="rs-top10-up">+174.5%</td></tr>
-    <tr><td>4</td><th scope="row">Okta <span class="rs-top10-symbol">(OKTA)</span></th><td class="rs-top10-up">+158.4%</td></tr>
-    <tr><td>5</td><th scope="row">Palo Alto Networks <span class="rs-top10-symbol">(PANW)</span></th><td class="rs-top10-up">+155.8%</td></tr>
-    <tr><td>6</td><th scope="row">Micron Technology <span class="rs-top10-symbol">(MU)</span></th><td class="rs-top10-up">+133.2%</td></tr>
-    <tr><td>7</td><th scope="row">Fortinet <span class="rs-top10-symbol">(FTNT)</span></th><td class="rs-top10-up">+132.4%</td></tr>
-    <tr><td>8</td><th scope="row">SharkNinja <span class="rs-top10-symbol">(SN)</span></th><td class="rs-top10-up">+127.8%</td></tr>
-    <tr><td>9</td><th scope="row">Marathon Petroleum <span class="rs-top10-symbol">(MPC)</span></th><td class="rs-top10-up">+125.9%</td></tr>
-    <tr><td>10</td><th scope="row">CrowdStrike <span class="rs-top10-symbol">(CRWD)</span></th><td class="rs-top10-up">+119.5%</td></tr>
-   </tbody>
-  </table>
- </div>
- <p><a href="https://historyofmarket.com/sp500/best-performing-stocks/" target="_blank" rel="noopener noreferrer">Source and latest ranking</a></p>
 </dialog>
 <script>
 (()=>{
@@ -3499,7 +3477,7 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
   });
   return row.price_currency ? price + ' ' + row.price_currency : price;
  }
- const usEquityGroups = new Set(['dow', 'sp500', 'nasdaq', 'energy', 'crypto']);
+ const usEquityGroups = new Set(['dow', 'sp500', 'sp500-return', 'nasdaq', 'energy', 'crypto']);
  const easternClock = new Intl.DateTimeFormat('en-US', {
   timeZone: 'America/New_York', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
  });
@@ -3566,6 +3544,27 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
    }))
   };
  }
+ function sp500ReturnSnapshot() {
+  return {
+   market_cap_currency: 'USD',
+   source_url: 'https://historyofmarket.com/sp500/best-performing-stocks/',
+   note: 'The ranking and market caps are from the December 8, 2026 snapshot. YTD total return is measured from the final close of 2025 with dividends reinvested.',
+   rows: [
+    ['MRNA', 'Moderna', 770.4, 102.5],
+    ['SNDK', 'Sandisk', 202.0, null],
+    ['DELL', 'Dell Technologies', 174.5, 217.4],
+    ['OKTA', 'Okta', 158.4, 39.1],
+    ['PANW', 'Palo Alto Networks', 155.8, 385.4],
+    ['MU', 'Micron Technology', 133.2, 751.2],
+    ['FTNT', 'Fortinet', 132.4, 135.4],
+    ['SN', 'SharkNinja', 127.8, 35.9],
+    ['MPC', 'Marathon Petroleum', 125.9, 101.7],
+    ['CRWD', 'CrowdStrike', 119.5, 263.4],
+   ].map(([symbol, company, ytd_return, capBillions]) => ({
+    symbol, company, ytd_return, market_cap: capBillions === null ? null : capBillions * 1e9
+   }))
+  };
+ }
  function renderRankings(rows, coins, data, equityCard, group) {
    const session = usEquityGroups.has(group) ? extendedSession(new Date()) : null;
    const sessionLabels = { premarket: 'Premarket', after_hours: 'After-Hours', overnight: 'Overnight' };
@@ -3607,11 +3606,16 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
     const change = document.createElement('td');
     displayChange(change, row.change_percent);
     tr.append(rank, company, marketCap, price, change);
+    if (group === 'sp500-return') {
+     const totalReturn = document.createElement('td');
+     displayChange(totalReturn, row.ytd_return);
+     tr.append(totalReturn);
+    }
     fragment.append(tr);
    });
    body.replaceChildren(fragment);
    const exchange = exchangeCap(equityCard?.dataset.exchangeCap);
-   if (!coins) summary.replaceChildren(companySummary(rows, exchange, data.market_cap_currency, Boolean(equityCard)));
+   if (!coins && group !== 'sp500-return') summary.replaceChildren(companySummary(rows, exchange, data.market_cap_currency, Boolean(equityCard)));
    document.getElementById('rs-top10-cap-heading').textContent='Market cap ('+data.market_cap_currency+')';
  }
  async function update(){
@@ -3626,7 +3630,9 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
     : 'https://surface-203178530029.northamerica-northeast2.run.app/market_top_companies?group='+encodeURIComponent(group);
    let data;
    let usingSnapshot = false;
-   try {
+   if (group === 'sp500-return') {
+    data = sp500ReturnSnapshot();
+   } else try {
     const signal = group === 'tsx'
      ? AbortSignal.any([current.signal, AbortSignal.timeout(12000)])
      : current.signal;
@@ -3668,6 +3674,9 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
    }
    if (!coins) renderRankings(rows, coins, data, equityCard, group);
    const date=new Date(data.retrieved_at);status.textContent=usingSnapshot ? 'Live TSX rankings unavailable. Showing a November 2026 snapshot.' : (data.stale?'Previous snapshot — ':'Retrieved ')+(Number.isNaN(date.getTime())?'time unavailable':date.toLocaleString())+'. '+(data.warning||'Refreshes every 5 minutes while open.');
+   if (group === 'sp500-return') {
+    status.textContent = 'December 8, 2026 ranking. Quotes refresh every 5 minutes while open.';
+   }
    if (coins) {
     status.textContent = 'Oldest quote as of ' + new Date(data.quoted_at).toLocaleString()
      + '. Refreshes every 5 minutes while open.';
@@ -3677,7 +3686,9 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
      ? ' Quotes requested ' + quoteDate.toLocaleString() + '.'
      : ' Stock quotes temporarily unavailable.';
    }
-   document.getElementById('rs-top10-note').textContent = coins ? data.note :
+   document.getElementById('rs-top10-note').textContent = group === 'sp500-return'
+    ? data.note + ' Daily change compares the latest regular-session close with the previous close. Extended-hours quotes appear when supplied by the feed.'
+    : coins ? data.note :
     (data.note || '') + ' Price and daily change use the latest available regular-session Yahoo Finance quote, compared with its previous close. Market caps come from the ranking source. The total row weights daily changes by the displayed market caps. The weighted change requires all ten market caps and daily changes.'
     + (usEquityGroups.has(group) ? ' U.S. extended-hours quotes appear during the corresponding Eastern Time window when the feed supplies a price. After-hours and overnight times are quote timestamps.' : '')
     + (equityCard ? ' The exchange percentage divides the Top 10 market cap by the exchange capitalization shown on the card, using USD for both amounts.' : '');
@@ -3691,7 +3702,8 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
   }
   finally{clearTimeout(timeout);if(current===controller)refresh.disabled=false;}
  }
- function open(group,button){active=group;opener=button;body.replaceChildren();summary.replaceChildren();document.getElementById('rs-top10-title').textContent='Top 10 — '+group[1];
+ function open(group,button){active=group;opener=button;body.replaceChildren();summary.replaceChildren();document.getElementById('rs-top10-title').textContent=group[0]==='sp500-return' ? group[1] : 'Top 10 — '+group[1];
+  document.getElementById('rs-top10-return-heading').hidden = group[0] !== 'sp500-return';
   document.getElementById('rs-top10-asset-heading').textContent=group[0]==='coins'?'Coin / symbol':'Company / symbol';
   document.getElementById('rs-top10-change-heading').textContent=group[0]==='coins'?'24h change':'Close vs. previous close';document.getElementById('rs-top10-note').textContent='';document.getElementById('rs-top10-source').replaceChildren();if(!dialog.open)dialog.showModal();update();clearInterval(timer);timer=setInterval(update,300000);}
  document.querySelectorAll('#rs-global-markets-grid .rs-market-card,#rs-market-indicators-grid .rs-market-card').forEach(card=>{
@@ -3703,8 +3715,8 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
    returnButton.className = 'rs-top10-button';
    returnButton.textContent = 'Top Ten Companies by Return';
    returnButton.setAttribute('aria-haspopup', 'dialog');
-   returnButton.setAttribute('aria-controls', 'rs-sp500-return-dialog');
-   returnButton.onclick = () => document.getElementById('rs-sp500-return-dialog').showModal();
+   returnButton.setAttribute('aria-controls', 'rs-top10-dialog');
+   returnButton.onclick = () => open(['sp500-return', 'Top Ten Companies by Return'], returnButton);
    card.querySelector('.rs-market-card__links')?.append(returnButton);
   }
   card.addEventListener('click',event=>{if(!event.target.closest('button,a,input,select'))open(group,button);});
