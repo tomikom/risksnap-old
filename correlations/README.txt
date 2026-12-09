@@ -1,1 +1,1 @@
-in addition to index, keep correlations-help
+in addition to index, keep market-news.json

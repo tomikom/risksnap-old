@@ -11,7 +11,74 @@ title: RiskSnap — Market Risk Analysis
           gtag('config', 'G-XGN7WG3XQV');
         </script>
 
-<p class="world-news-link"><a href="https://news.google.com/home?hl=en-CA&amp;gl=CA&amp;ceid=CA%3Aen" target="_blank" rel="noopener noreferrer">Google News <span aria-hidden="true">↗</span></a> &nbsp; <a href="https://www.reuters.com/world/" target="_blank" rel="noopener noreferrer">Reuters World News <span aria-hidden="true">↗</span></a> &nbsp; <a href="https://finance.yahoo.com/?fr=sycsrp_catchall" target="_blank" rel="noopener noreferrer">Yahoo Finance <span aria-hidden="true">↗</span></a> &nbsp; <a href="https://www.google.com/" target="_blank" rel="noopener noreferrer">Google Search <span aria-hidden="true">↗</span></a></p>
+<style>
+.rs-market-news {
+    margin: 1rem 0 .75rem;
+    padding: 1rem;
+    border: 1px solid #c9def0;
+    border-radius: .5rem;
+    background: #f2f8ff;
+    color: #17283c;
+}
+.rs-market-news h2, .rs-market-news p { margin: 0; }
+.rs-market-news h2 { font-size: 1.2rem; }
+.rs-market-news ul { margin: .65rem 0 0; padding-inline-start: 1.25rem; }
+.rs-market-news li + li { margin-top: .6rem; }
+.rs-market-news a { color: #124b79; font-weight: 600; }
+.rs-market-news small { display: block; color: #425b73; }
+</style>
+<section class="rs-market-news" aria-labelledby="rs-market-news-title">
+  <h2 id="rs-market-news-title">Latest Market News</h2>
+  <p id="rs-market-news-edition" role="status">Loading market news…</p>
+  <ul id="rs-market-news-stories" hidden></ul>
+</section>
+<script>
+(() => {
+  const edition = document.getElementById("rs-market-news-edition");
+  const stories = document.getElementById("rs-market-news-stories");
+  const feedUrl = {{ '/market-news.json' | relative_url | jsonify }};
+
+  async function loadMarketNews() {
+    try {
+      const response = await fetch(feedUrl, { cache: "no-cache" });
+      if (!response.ok) throw new Error("Market news feed unavailable");
+      const feed = await response.json();
+      const entries = [];
+      for (const story of feed.stories) {
+        if (!story || ![story.headline, story.source, story.time, story.url, story.summary]
+          .every(value => typeof value === "string" && value.trim())) continue;
+        const url = URL.canParse(story.url) ? new URL(story.url) : null;
+        if (url?.protocol !== "https:") continue;
+
+        const item = document.createElement("li");
+        const link = document.createElement("a");
+        link.href = url.href;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.textContent = story.headline;
+        const details = document.createElement("small");
+        details.textContent = [story.source, story.time].join(" · ");
+        const summary = document.createElement("p");
+        summary.textContent = story.summary;
+        item.append(link, details, summary);
+        entries.push(item);
+        if (entries.length === 3) break;
+      }
+      if (!entries.length) throw new Error("Market news feed has no stories");
+      stories.replaceChildren(...entries);
+      stories.hidden = false;
+      edition.textContent = typeof feed.edition === "string" ? feed.edition : "";
+    } catch {
+      if (stories.hidden) edition.textContent = "Market news is temporarily unavailable.";
+    }
+  }
+
+  loadMarketNews();
+  window.setInterval(loadMarketNews, 30 * 60 * 1000);
+})();
+</script>
+
+<p class="world-news-link"><a href="https://news.google.com/headlines/section/topic/WORLD?hl=en-CA&amp;gl=CA&amp;ceid=CA%3Aen" target="_blank" rel="noopener noreferrer">Google News – World <span aria-hidden="true">↗</span></a> &nbsp; <a href="https://www.reuters.com/world/" target="_blank" rel="noopener noreferrer">Reuters World News <span aria-hidden="true">↗</span></a> &nbsp; <a href="https://finance.yahoo.com/?fr=sycsrp_catchall" target="_blank" rel="noopener noreferrer">Yahoo Finance <span aria-hidden="true">↗</span></a> &nbsp; <a href="https://www.google.com/" target="_blank" rel="noopener noreferrer">Google Search <span aria-hidden="true">↗</span></a></p>
                <!-- Home banner styling loaded before graphics: 2026-10-16 -->
 <style>
 
@@ -3258,10 +3325,10 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
 <style>
 .rs-top10-button{border:1px solid #9aa8c4;border-radius:4px;background:#fff;color:#244b9b;padding:5px 8px;font-size:11px;cursor:pointer;min-height:32px;}
 .rs-market-card__links{flex-wrap:wrap;}
-#rs-top10-dialog{width:min(760px,calc(100vw - 28px));max-height:85dvh;overflow:auto;box-sizing:border-box;border:1px solid #acb9cc;border-radius:10px;padding:16px;color:#173248;background:#fff;}
-#rs-top10-dialog::backdrop{background:rgba(0,0,0,.45);}
+:is(#rs-top10-dialog,#rs-sp500-return-dialog){width:min(760px,calc(100vw - 28px));max-height:85dvh;overflow:auto;box-sizing:border-box;border:1px solid #acb9cc;border-radius:10px;padding:16px;color:#173248;background:#fff;}
+:is(#rs-top10-dialog,#rs-sp500-return-dialog)::backdrop{background:rgba(0,0,0,.45);}
 .rs-top10-head{display:flex;align-items:center;justify-content:space-between;gap:12px;}
-#rs-top10-title{font-size:20px;margin:0;}
+:is(#rs-top10-title,#rs-sp500-return-title){font-size:20px;margin:0;}
 .rs-top10-actions{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0;}
 .rs-top10-actions button{min-height:44px;padding:8px 12px;background:#fff;border:1px solid #9aa8c4;border-radius:5px;color:#244b9b;cursor:pointer;}
 .rs-top10-scroll{overflow-x:auto;}
@@ -3276,7 +3343,7 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
 #rs-top10-chart-slot .rs-market-chart-panel { margin: 12px 0 0; }
 #rs-top10-status,#rs-top10-note,#rs-top10-source,#rs-top10-session-hours{font:12px/1.45 Arial,sans-serif;}
 .rs-top10-up{color:#137333;}.rs-top10-down{color:#b3261e;}
-@media(max-width:600px){.rs-top10-button{min-height:44px;}#rs-top10-dialog{padding:12px;}.rs-top10-table th,.rs-top10-table td{padding:8px 4px;font-size:12px;}}
+@media(max-width:600px){.rs-top10-button{min-height:44px;}:is(#rs-top10-dialog,#rs-sp500-return-dialog){padding:12px;}.rs-top10-table th,.rs-top10-table td{padding:8px 4px;font-size:12px;}}
 </style>
 <dialog id="rs-top10-dialog" aria-labelledby="rs-top10-title">
  <div class="rs-top10-head"><h2 id="rs-top10-title">Top 10 companies</h2></div>
@@ -3285,6 +3352,29 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
  <div class="rs-top10-scroll"><table class="rs-top10-table"><thead><tr><th>#</th><th id="rs-top10-asset-heading">Company / symbol</th><th id="rs-top10-cap-heading">Market cap</th><th scope="col">Price</th><th id="rs-top10-change-heading">Close<br>vs. previous close</th></tr></thead><tbody id="rs-top10-body"></tbody><tfoot id="rs-top10-summary"></tfoot></table></div>
  <div id="rs-top10-chart-slot"></div>
  <p id="rs-top10-note"></p><p id="rs-top10-source"></p>
+</dialog>
+<dialog id="rs-sp500-return-dialog" aria-labelledby="rs-sp500-return-title">
+ <div class="rs-top10-head"><h2 id="rs-sp500-return-title">Top Ten Companies by Return</h2></div>
+ <div class="rs-top10-actions"><form method="dialog"><button type="submit">Close</button></form></div>
+ <p>S&amp;P 500 total returns through the December 8, 2026 close, measured from the final close of 2025 with dividends reinvested.</p>
+ <div class="rs-top10-scroll">
+  <table class="rs-top10-table">
+   <thead><tr><th scope="col">Rank</th><th scope="col">Company / symbol</th><th scope="col">2026 YTD return</th></tr></thead>
+   <tbody>
+    <tr><td>1</td><th scope="row">Moderna <span class="rs-top10-symbol">(MRNA)</span></th><td class="rs-top10-up">+770.4%</td></tr>
+    <tr><td>2</td><th scope="row">Sandisk <span class="rs-top10-symbol">(SNDK)</span></th><td class="rs-top10-up">+202.0%</td></tr>
+    <tr><td>3</td><th scope="row">Dell Technologies <span class="rs-top10-symbol">(DELL)</span></th><td class="rs-top10-up">+174.5%</td></tr>
+    <tr><td>4</td><th scope="row">Okta <span class="rs-top10-symbol">(OKTA)</span></th><td class="rs-top10-up">+158.4%</td></tr>
+    <tr><td>5</td><th scope="row">Palo Alto Networks <span class="rs-top10-symbol">(PANW)</span></th><td class="rs-top10-up">+155.8%</td></tr>
+    <tr><td>6</td><th scope="row">Micron Technology <span class="rs-top10-symbol">(MU)</span></th><td class="rs-top10-up">+133.2%</td></tr>
+    <tr><td>7</td><th scope="row">Fortinet <span class="rs-top10-symbol">(FTNT)</span></th><td class="rs-top10-up">+132.4%</td></tr>
+    <tr><td>8</td><th scope="row">SharkNinja <span class="rs-top10-symbol">(SN)</span></th><td class="rs-top10-up">+127.8%</td></tr>
+    <tr><td>9</td><th scope="row">Marathon Petroleum <span class="rs-top10-symbol">(MPC)</span></th><td class="rs-top10-up">+125.9%</td></tr>
+    <tr><td>10</td><th scope="row">CrowdStrike <span class="rs-top10-symbol">(CRWD)</span></th><td class="rs-top10-up">+119.5%</td></tr>
+   </tbody>
+  </table>
+ </div>
+ <p><a href="https://historyofmarket.com/sp500/best-performing-stocks/" target="_blank" rel="noopener noreferrer">Source and latest ranking</a></p>
 </dialog>
 <script>
 (()=>{
@@ -3607,6 +3697,16 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
  document.querySelectorAll('#rs-global-markets-grid .rs-market-card,#rs-market-indicators-grid .rs-market-card').forEach(card=>{
   const group=groups[card.dataset.symbol||card.dataset.indicator];if(!group)return;
   const button=document.createElement('button');button.type='button';button.className='rs-top10-button';button.textContent=group[2]||'Top 10 companies';button.setAttribute('aria-haspopup','dialog');button.setAttribute('aria-label',button.textContent+' — '+group[1]);button.onclick=()=>open(group,button);card.querySelector('.rs-market-card__links')?.append(button);
+  if (card.dataset.symbol === '^GSPC') {
+   const returnButton = document.createElement('button');
+   returnButton.type = 'button';
+   returnButton.className = 'rs-top10-button';
+   returnButton.textContent = 'Top Ten Companies by Return';
+   returnButton.setAttribute('aria-haspopup', 'dialog');
+   returnButton.setAttribute('aria-controls', 'rs-sp500-return-dialog');
+   returnButton.onclick = () => document.getElementById('rs-sp500-return-dialog').showModal();
+   card.querySelector('.rs-market-card__links')?.append(returnButton);
+  }
   card.addEventListener('click',event=>{if(!event.target.closest('button,a,input,select'))open(group,button);});
  });
  refresh.onclick=update;document.getElementById('rs-top10-close').onclick=close;dialog.addEventListener('cancel',event=>{event.preventDefault();close();});dialog.addEventListener('click',event=>{if(event.target===dialog){const r=dialog.getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)close();}});

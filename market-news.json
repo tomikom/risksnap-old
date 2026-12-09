@@ -1,0 +1,26 @@
+{
+  "edition": "World and company headlines · December 9, 2026",
+  "stories": [
+    {
+      "headline": "U.S. sanctions shipping network linked to Iranian oil",
+      "source": "Reuters",
+      "time": "Dec. 8, 9:13 a.m. ET",
+      "url": "https://www.reuters.com/world/middle-east/us-issues-fresh-iran-sanctions-2026-12-08/",
+      "summary": "If the sanctions curb Iranian oil shipments, tighter supply could lift crude prices and add to fuel costs."
+    },
+    {
+      "headline": "U.S. defense bill could restrict Nvidia chip exports to China",
+      "source": "Reuters",
+      "time": "Dec. 8, 10:27 p.m. ET",
+      "url": "https://www.investing.com/news/stock-market-news/us-house-set-to-consider-defense-bill-with-new-china-chip-restrictions-5075309",
+      "summary": "If enacted, the proposed limits on advanced AI chips could narrow Nvidia’s sales opportunities in China. The bill also targets some chipmaking equipment exports."
+    },
+    {
+      "headline": "EU prepares measures to secure critical supplies",
+      "source": "Reuters via MarketScreener",
+      "time": "Dec. 9, 1:03 a.m. ET",
+      "url": "https://www.marketscreener.com/news/eu-to-propose-diversification-trade-strike-back-tools-to-protect-critical-supplies-ce7850dade8af021",
+      "summary": "A push to diversify suppliers could shift sourcing for European manufacturers and open opportunities for mineral producers outside China."
+    }
+  ]
+}
