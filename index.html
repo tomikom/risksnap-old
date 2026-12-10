@@ -2235,9 +2235,9 @@ async function rsReadKospiPerp() {
     element.removeAttribute("title");
   }
 
-  async function fetchIndicatorData(path, options) {
+  async function fetchIndicatorData(path, options, timeoutMs = 90000) {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 15000);
+    const timeout = setTimeout(() => controller.abort(), timeoutMs);
     try {
       const response = await fetch(indicatorEndpoint + path, { ...options, signal: controller.signal });
       if (!response.ok) throw new Error(`Indicator request failed (${response.status})`);
@@ -2267,9 +2267,10 @@ async function rsReadKospiPerp() {
 
   async function loadBreakevenIndicator(refresh) {
     try {
-      const breakeven = await fetchIndicatorData("/breakeven_inflation?period=1y");
+      const breakeven = await fetchIndicatorData("/breakeven_inflation?period=1y&series=T10YIE", {}, 45000);
       if (refresh !== indicatorRefresh) return 0;
-      const rows = rsFillBreakevenRows(breakeven.rows);
+      const rows = (breakeven.rows || []).filter(row =>
+        row?.Date && row.Breakeven10Y != null && Number.isFinite(Number(row.Breakeven10Y)));
       const latest = rows[rows.length - 1];
       const prior = rows[rows.length - 2];
       const value = Number(latest?.Breakeven10Y ?? NaN);
