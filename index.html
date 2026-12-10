@@ -3508,9 +3508,9 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
    ...row,
    price,
    price_currency: quotes.currencies?.[symbol],
-   close_time: isNumber(regularPrice) ? quotes.regular_market_times?.[symbol] : null,
-   close_date: (!isNumber(regularPrice) || regularPrice === eodPrice)
-    ? (quotes.eod_dates?.[symbol] ?? quotes.price_dates?.[symbol]) : null,
+   is_regular_quote: isNumber(regularPrice),
+   regular_quote_time: isNumber(regularPrice) ? quotes.regular_market_times?.[symbol] : null,
+   close_date: isNumber(regularPrice) ? null : (quotes.eod_dates?.[symbol] ?? quotes.price_dates?.[symbol]),
    overnight_price: quotes.overnight_quotes?.[symbol]?.price,
    overnight_time: quotes.overnight_quotes?.[symbol]?.time,
    after_hours_price: quotes.post_market_prices?.[symbol],
@@ -3540,8 +3540,7 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
   timeZone: 'America/New_York', month: 'short', day: 'numeric', year: 'numeric'
  });
  function closeDateLabel(row) {
-  const time = new Date(row.close_time ?? NaN);
-  const date = Number.isFinite(time.getTime()) ? time : new Date(row.close_date + 'T12:00:00Z');
+  const date = new Date(row.close_date + 'T12:00:00Z');
   return Number.isFinite(date.getTime()) ? closeDateFormat.format(date) : '';
  }
  function extendedSession(now) {
@@ -3950,12 +3949,15 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
     const marketCap = document.createElement('td');
     marketCap.textContent = cap(row.market_cap);
     const price = document.createElement('td');
-    price.textContent = coins ? displayPrice(row) : 'Close ' + displayPrice(row);
-    const closeDate = coins || !isNumber(row.price) ? '' : closeDateLabel(row);
-    if (closeDate) {
+    const priceText = displayPrice(row);
+    price.textContent = coins || !isNumber(row.price)
+     ? priceText : (row.is_regular_quote ? 'Latest ' : 'Close ') + priceText;
+    const priceTime = coins || !isNumber(row.price) ? ''
+     : row.is_regular_quote ? quoteTime(row.regular_quote_time) : closeDateLabel(row) || 'Date unavailable';
+    if (priceTime) {
      const time = document.createElement('small');
      time.className = 'rs-top10-premarket';
-     time.textContent = closeDate;
+     time.textContent = priceTime;
      price.append(time);
     }
     if (session) {
@@ -4061,7 +4063,7 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
      : ' Stock quotes temporarily unavailable.';
    }
    document.getElementById('rs-top10-note').textContent = group === 'sp500-return'
-    ? data.note + ' Daily change compares the latest regular-session close with the previous close. Extended-hours quotes appear when supplied by the feed.'
+    ? data.note + ' Daily change compares the latest available regular-session price with the previous close. Extended-hours quotes appear when supplied by the feed.'
     : coins ? data.note :
     (data.note || '') + ' Price and daily change use the latest available regular-session Yahoo Finance quote, compared with its previous close. Market caps come from the ranking source. The total row weights daily changes by the displayed market caps. The weighted change requires all ten market caps and daily changes.'
     + (usEquityGroups.has(group) ? ' U.S. extended-hours quotes appear during the corresponding Eastern Time window when the feed supplies a price. After-hours and overnight times are quote timestamps.' : '')
@@ -4083,7 +4085,7 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
   returnHeading.textContent = tsxReturn ? 'YTD price return' : 'YTD total return';
   document.getElementById('rs-top10-cap-heading').hidden = tsxReturn;
   document.getElementById('rs-top10-asset-heading').textContent=group[0]==='coins'?'Coin / symbol':'Company / symbol';
-  document.getElementById('rs-top10-change-heading').textContent=group[0]==='coins'?'24h change':'Close vs. previous close';document.getElementById('rs-top10-note').textContent='';document.getElementById('rs-top10-source').replaceChildren();if(!dialog.open)dialog.showModal();if(tsxReturn){
+  document.getElementById('rs-top10-change-heading').textContent=group[0]==='coins'?'24h change':'Change vs. previous close';document.getElementById('rs-top10-note').textContent='';document.getElementById('rs-top10-source').replaceChildren();if(!dialog.open)dialog.showModal();if(tsxReturn){
    document.getElementById('rs-top10-note').textContent = 'CAD price return since the prior year’s final trading close. Dividends are excluded. Membership is from the December 9, 2026 snapshot. Only companies with a year-end price and a quote for the latest available session are ranked.';
    const source = document.createElement('a');
    source.href = 'https://equibles.com/indexes/sp-tsx-composite';
