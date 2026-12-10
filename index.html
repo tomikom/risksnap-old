@@ -3446,7 +3446,7 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
  <div class="rs-top10-head"><h2 id="rs-top10-title">Top 10 companies</h2></div>
  <div class="rs-top10-actions"><button id="rs-top10-refresh" type="button">Refresh</button><button id="rs-top10-close" type="button">Close</button></div>
  <p id="rs-top10-status" role="status" aria-live="polite"></p>
- <div class="rs-top10-scroll"><table class="rs-top10-table"><thead><tr><th>#</th><th id="rs-top10-asset-heading">Company / symbol</th><th id="rs-top10-cap-heading">Market cap</th><th scope="col">Price</th><th id="rs-top10-change-heading">Close<br>vs. previous close</th><th id="rs-top10-return-heading" scope="col" hidden>2026 YTD return</th></tr></thead><tbody id="rs-top10-body"></tbody><tfoot id="rs-top10-summary"></tfoot></table></div>
+ <div class="rs-top10-scroll"><table class="rs-top10-table"><thead><tr><th>#</th><th id="rs-top10-asset-heading">Company / symbol</th><th id="rs-top10-cap-heading">Market cap</th><th scope="col">Price</th><th id="rs-top10-change-heading">Change<br>vs. previous close</th><th id="rs-top10-return-heading" scope="col" hidden>2026 YTD return</th></tr></thead><tbody id="rs-top10-body"></tbody><tfoot id="rs-top10-summary"></tfoot></table></div>
  <div id="rs-top10-chart-slot"></div>
  <p id="rs-top10-note"></p><p id="rs-top10-source"></p>
 </dialog>
@@ -3562,6 +3562,7 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
    after_hours_time: quotes.post_market_times?.[symbol],
    after_hours_change_percent: quotes.post_market_change_percents?.[symbol],
    premarket_price: quotes.pre_market_prices?.[symbol],
+   premarket_time: quotes.pre_market_times?.[symbol],
    premarket_change_percent: quotes.pre_market_change_percents?.[symbol],
    change_percent: isNumber(price) && isNumber(close) && close > 0 ? (price / close - 1) * 100 : null
   };
@@ -3584,10 +3585,11 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
  const closeDateFormat = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'America/New_York', month: 'short', day: 'numeric', year: 'numeric'
  });
- function closeDateLabel(row) {
+ function regularQuoteTime(row) {
   const time = new Date(row.close_time ?? NaN);
-  const date = Number.isFinite(time.getTime()) ? time : new Date(row.close_date + 'T12:00:00Z');
-  return Number.isFinite(date.getTime()) ? closeDateFormat.format(date) : '';
+  if (Number.isFinite(time.getTime())) return easternQuoteTime.format(time);
+  const date = new Date(row.close_date + 'T12:00:00Z');
+  return Number.isFinite(date.getTime()) ? closeDateFormat.format(date) : 'Time unavailable';
  }
  function extendedSession(now) {
   const { weekday, hour, minute } = Object.fromEntries(
@@ -3616,7 +3618,7 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
    displayChange(change, percent);
    quote.append(' (', change, ')');
   }
-  if (label !== 'Premarket') quote.append(' · ' + quoteTime(time));
+  quote.append(' · ' + quoteTime(time));
   cell.append(quote);
  }
  function tsxSnapshot() {
@@ -3995,12 +3997,11 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
     const marketCap = document.createElement('td');
     marketCap.textContent = cap(row.market_cap);
     const price = document.createElement('td');
-    price.textContent = coins ? displayPrice(row) : 'Close ' + displayPrice(row);
-    const closeDate = coins || !isNumber(row.price) ? '' : closeDateLabel(row);
-    if (closeDate) {
+    price.textContent = displayPrice(row);
+    if (!coins && isNumber(row.price)) {
      const time = document.createElement('small');
      time.className = 'rs-top10-premarket';
-     time.textContent = closeDate;
+     time.textContent = regularQuoteTime(row);
      price.append(time);
     }
     if (session) {
@@ -4081,7 +4082,7 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ symbols: [...new Set(symbols)], include_post_market: true, include_overnight: group !== 'tsx' }),
-      signal: AbortSignal.any([current.signal, AbortSignal.timeout(15000)])
+      signal: current.signal
      });
      if (response.ok) quotes = await response.json();
     } catch {
@@ -4106,10 +4107,10 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
      : ' Stock quotes temporarily unavailable.';
    }
    document.getElementById('rs-top10-note').textContent = group === 'sp500-return'
-    ? data.note + ' Daily change compares the latest regular-session close with the previous close. Extended-hours quotes appear when supplied by the feed.'
+    ? data.note + ' Daily change compares the latest regular-session quote with the previous close. Extended-hours quotes appear when supplied by the feed.'
     : coins ? data.note :
     (data.note || '') + ' Price and daily change use the latest available regular-session Yahoo Finance quote, compared with its previous close. Market caps come from the ranking source. The total row weights daily changes by the displayed market caps. The weighted change requires all ten market caps and daily changes.'
-    + (usEquityGroups.has(group) ? ' U.S. extended-hours quotes appear during the corresponding Eastern Time window when the feed supplies a price. After-hours and overnight times are quote timestamps.' : '')
+    + (usEquityGroups.has(group) ? ' U.S. extended-hours quotes appear during the corresponding Eastern Time window when the feed supplies a price. Displayed times come from the quote feed.' : '')
     + (equityCard ? ' The exchange percentage divides the Top 10 market cap by the exchange capitalization shown on the card, using USD for both amounts.' : '');
    const source=document.getElementById('rs-top10-source');source.replaceChildren();try{const url=new URL(data.source_url);if(url.protocol==='https:'){const a=document.createElement('a');a.href=url.href;a.textContent='Data source: '+url.hostname;a.target='_blank';a.rel='noopener noreferrer';source.append(a);}}catch{}
   } catch (error) {
@@ -4128,7 +4129,7 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
   returnHeading.textContent = tsxReturn ? 'YTD price return' : 'YTD total return';
   document.getElementById('rs-top10-cap-heading').hidden = tsxReturn;
   document.getElementById('rs-top10-asset-heading').textContent=group[0]==='coins'?'Coin / symbol':'Company / symbol';
-  document.getElementById('rs-top10-change-heading').textContent=group[0]==='coins'?'24h change':'Close vs. previous close';document.getElementById('rs-top10-note').textContent='';document.getElementById('rs-top10-source').replaceChildren();if(!dialog.open)dialog.showModal();if(tsxReturn){
+  document.getElementById('rs-top10-change-heading').textContent=group[0]==='coins'?'24h change':'Change vs. previous close';document.getElementById('rs-top10-note').textContent='';document.getElementById('rs-top10-source').replaceChildren();if(!dialog.open)dialog.showModal();if(tsxReturn){
    document.getElementById('rs-top10-note').textContent = 'CAD price return since the prior year’s final trading close. Dividends are excluded. Membership is from the December 9, 2026 snapshot. Only companies with a year-end price and a quote for the latest available session are ranked.';
    const source = document.createElement('a');
    source.href = 'https://equibles.com/indexes/sp-tsx-composite';
