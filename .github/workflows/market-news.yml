@@ -1,0 +1,29 @@
+name: Refresh market news
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "15 8,12,17 * * *"
+      timezone: "America/Toronto"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: market-news
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+      - run: python3 .github/scripts/refresh_market_news.py
+      - name: Publish latest headlines
+        run: |
+          git add market-news.json
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Refresh RiskSnap market news"
+          git push origin HEAD:gh-pages

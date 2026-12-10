@@ -38,15 +38,22 @@ title: RiskSnap — Market Risk Analysis
   const edition = document.getElementById("rs-market-news-edition");
   const stories = document.getElementById("rs-market-news-stories");
   const feedUrl = {{ '/market-news.json' | relative_url | jsonify }};
+  const publishedFeedUrl = "https://raw.githubusercontent.com/tomikom/risksnap-old/gh-pages/market-news.json";
+
+  async function fetchMarketNews(url) {
+    const response = await fetch(url, { cache: "no-cache", signal: AbortSignal.timeout(8000) });
+    if (!response.ok) throw new Error("Market news feed unavailable");
+    const feed = await response.json();
+    if (!Array.isArray(feed.stories) || !feed.stories.length) throw new Error("Market news feed has no stories");
+    return feed;
+  }
 
   async function loadMarketNews() {
     try {
-      const response = await fetch(feedUrl, { cache: "no-cache" });
-      if (!response.ok) throw new Error("Market news feed unavailable");
-      const feed = await response.json();
+      const feed = await fetchMarketNews(publishedFeedUrl).catch(() => fetchMarketNews(feedUrl));
       const entries = [];
       for (const story of feed.stories) {
-        if (!story || ![story.headline, story.source, story.time, story.url, story.summary]
+        if (!story || ![story.headline, story.source, story.time, story.url]
           .every(value => typeof value === "string" && value.trim())) continue;
         const url = URL.canParse(story.url) ? new URL(story.url) : null;
         if (url?.protocol !== "https:") continue;
@@ -59,9 +66,12 @@ title: RiskSnap — Market Risk Analysis
         link.textContent = story.headline;
         const details = document.createElement("small");
         details.textContent = [story.source, story.time].join(" · ");
-        const summary = document.createElement("p");
-        summary.textContent = story.summary;
-        item.append(link, details, summary);
+        item.append(link, details);
+        if (typeof story.summary === "string" && story.summary.trim()) {
+          const summary = document.createElement("p");
+          summary.textContent = story.summary;
+          item.append(summary);
+        }
         entries.push(item);
         if (entries.length === 3) break;
       }
@@ -2449,7 +2459,7 @@ async function rsReadKospiPerp() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ symbols: [symbol], include_fundamentals: true })
     });
-    const intraday = fetchJson(`${intradayEndpoint}?symbol=${encodeURIComponent(symbol)}&overnight=1`);
+    const intraday = fetchJson(`${intradayEndpoint}?symbol=${encodeURIComponent(symbol)}&overnight=1&extended=1`);
     const stockData = Promise.allSettled([quote, intraday]);
     void loadPerpQuote(symbol, request, stockData).catch(() => {});
     lookupData = { symbol, quote, intraday };
@@ -2608,18 +2618,22 @@ async function rsReadKospiPerp() {
     });
   }
 
-  function draw(rows, label, labelDate = dateLabel) {
+  function draw(rows, label, labelDate = dateLabel, timeAxis = false) {
     container.innerHTML = "";
-    const clean = (rows || []).map(row => ({ date: String(row.date || row.Date || ""), latest: !!row.latest, price: Number(row.price ?? row.value ?? row.Breakeven10Y) }))
+    const clean = (rows || []).map(row => ({ date: String(row.date || row.Date || ""), latest: !!row.latest, overnight: !!row.overnight, price: Number(row.price ?? row.value ?? row.Breakeven10Y) }))
       .filter(row => row.date && Number.isFinite(row.price))
-      .sort((a, b) => a.date.localeCompare(b.date));
+      .sort((a, b) => timeAxis ? Date.parse(a.date) - Date.parse(b.date) : a.date.localeCompare(b.date));
     if (clean.length < 2) return false;
     const width = 920, height = 280, margin = { left: 72, right: 22, top: 18, bottom: 42 };
     const iw = width - margin.left - margin.right, ih = height - margin.top - margin.bottom;
     let lo = Math.min(...clean.map(row => row.price)), hi = Math.max(...clean.map(row => row.price));
     if (lo === hi) { lo -= Math.abs(lo * .01) || 1; hi += Math.abs(hi * .01) || 1; }
     const pad = (hi - lo) * .06 || 1; lo -= pad; hi += pad;
-    const x = index => margin.left + (index / (clean.length - 1)) * iw;
+    const firstTime = Date.parse(clean[0].date);
+    const timeSpan = Date.parse(clean[clean.length - 1].date) - firstTime;
+    const x = index => margin.left + iw * (timeAxis && timeSpan > 0
+      ? (Date.parse(clean[index].date) - firstTime) / timeSpan
+      : index / (clean.length - 1));
     const y = value => margin.top + (hi - value) / (hi - lo) * ih;
     const svg = svgNode("svg", { viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": `${label} history` });
     for (let i = 0; i <= 4; i++) {
@@ -2629,13 +2643,33 @@ async function rsReadKospiPerp() {
     }
     svg.appendChild(svgNode("line", { x1: margin.left, y1: margin.top, x2: margin.left, y2: height - margin.bottom, class: "rs-chart-axis" }));
     svg.appendChild(svgNode("line", { x1: margin.left, y1: height - margin.bottom, x2: width - margin.right, y2: height - margin.bottom, class: "rs-chart-axis" }));
-    [0, Math.floor((clean.length - 1) / 2), clean.length - 1].forEach(index => {
+    [0, Math.floor((clean.length - 1) / 2), clean.length - 1]
+      .filter((index, position, indices) => indices.indexOf(index) === position)
+      .forEach(index => {
       svg.appendChild(svgNode("text", { x: x(index), y: height - 15, class: "rs-chart-label", "text-anchor": index === 0 ? "start" : (index === clean.length - 1 ? "end" : "middle") }, labelDate(clean[index].date)));
     });
-    svg.appendChild(svgNode("path", { d: clean.map((row, index) => `${index ? "L" : "M"}${x(index).toFixed(2)},${y(row.price).toFixed(2)}`).join(" "), class: "rs-chart-line" }));
     const last = clean[clean.length - 1];
-    if (last.latest) {
-      svg.appendChild(svgNode("circle", { cx: x(clean.length - 1), cy: y(last.price), r: 5, fill: "#3A5FCD", stroke: "#fff", "stroke-width": 1.5 }));
+    const historyPath = [];
+    const gapPath = [];
+    clean.forEach((row, index) => {
+      const point = `${x(index).toFixed(2)},${y(row.price).toFixed(2)}`;
+      const previous = clean[index - 1];
+      const gap = timeAxis && previous && (row.overnight || previous.overnight
+        || Date.parse(row.date) - Date.parse(previous.date) > 10 * 60 * 1000);
+      historyPath.push(`${!previous || gap ? "M" : "L"}${point}`);
+      if (gap) {
+        gapPath.push(`M${x(index - 1).toFixed(2)},${y(previous.price).toFixed(2)} L${point}`);
+      }
+    });
+    svg.appendChild(svgNode("path", { d: historyPath.join(" "), class: "rs-chart-line" }));
+    if (gapPath.length) {
+      svg.appendChild(svgNode("path", {
+        d: gapPath.join(" "), class: "rs-chart-line", "stroke-dasharray": "5 5"
+      }));
+    }
+    const latestIndex = clean.findLastIndex(row => row.latest);
+    if (latestIndex >= 0) {
+      svg.appendChild(svgNode("circle", { cx: x(latestIndex), cy: y(clean[latestIndex].price), r: 5, fill: "#3A5FCD", stroke: "#fff", "stroke-width": 1.5 }));
     }
     const hoverLine = svgNode("line", { x1: 0, y1: margin.top, x2: 0, y2: height - margin.bottom, class: "rs-chart-hover-line", visibility: "hidden" });
     const hoverPoint = svgNode("circle", { cx: 0, cy: 0, r: 4, class: "rs-chart-hover-point", visibility: "hidden" });
@@ -2645,11 +2679,12 @@ async function rsReadKospiPerp() {
     overlay.addEventListener("mousemove", event => {
       const rect = svg.getBoundingClientRect(), scaleX = width / rect.width;
       const px = (event.clientX - rect.left) * scaleX;
-      const index = Math.max(0, Math.min(clean.length - 1, Math.round(((px - margin.left) / iw) * (clean.length - 1))));
+      const index = clean.reduce((nearest, row, index) =>
+        Math.abs(x(index) - px) < Math.abs(x(nearest) - px) ? index : nearest, 0);
       const row = clean[index], xx = x(index), yy = y(row.price);
       hoverLine.setAttribute("x1", xx); hoverLine.setAttribute("x2", xx); hoverLine.setAttribute("visibility", "visible");
       hoverPoint.setAttribute("cx", xx); hoverPoint.setAttribute("cy", yy); hoverPoint.setAttribute("visibility", "visible");
-      tip.innerHTML = `<strong>${safe(label)}</strong><br>${safe(labelDate(row.date))}${row.latest ? " · latest available quote" : ""}<br>${safe(chartQuotePrice(row.price))}`;
+      tip.innerHTML = `<strong>${safe(label)}</strong><br>${safe(labelDate(row.date))}${row.overnight ? " · Yahoo overnight quote" : row.latest ? " · latest available quote" : ""}<br>${safe(chartQuotePrice(row.price))}`;
       tip.style.display = "block";
       const chartRect = container.getBoundingClientRect();
       const cx = (rect.left - chartRect.left) + (xx / width) * rect.width;
@@ -2677,11 +2712,27 @@ async function rsReadKospiPerp() {
       try {
         const day = await currentLookup.intraday;
         if (request !== chartRequest) return;
-        const clock = new Intl.DateTimeFormat(undefined, { timeZone: day.timezone, hour: "numeric", minute: "2-digit" });
-        const sessionDate = new Intl.DateTimeFormat(undefined, { timeZone: day.timezone, dateStyle: "medium" });
-        const ok = draw(day.rows, selectedName || name, value => clock.format(new Date(value)));
+        const timezone = day.timezone || "America/New_York";
+        const clock = new Intl.DateTimeFormat(undefined, {
+          timeZone: timezone, month: "short", day: "numeric", hour: "numeric", minute: "2-digit"
+        });
+        const sessionDate = new Intl.DateTimeFormat(undefined, { timeZone: timezone, dateStyle: "medium" });
+        const rows = (day.rows || []).filter(row => Number.isFinite(Date.parse(row.date)) && Number.isFinite(row.price));
+        const lastBar = Math.max(...rows.map(row => Date.parse(row.date)));
+        const overnightTime = Date.parse(day.overnight?.time);
+        const overnightPrice = day.overnight?.price;
+        const hasOvernight = rows.length > 0 && overnightTime > lastBar
+          && Number.isFinite(overnightPrice) && overnightPrice > 0;
+        if (hasOvernight) {
+          rows.push({ date: day.overnight.time, price: overnightPrice, latest: true, overnight: true });
+        }
+        const ok = draw(rows, selectedName || name, value => clock.format(new Date(value)), true);
+        const overnightSummary = hasOvernight
+          ? ` · Yahoo overnight quote ${chartQuotePrice(overnightPrice)} at ${clock.format(overnightTime)}. Dashed line spans the gap in chart data.`
+          : "";
+        const coverage = day.extended ? "5-minute prices, including available premarket and after-hours bars" : "5-minute prices";
         status.textContent = ok
-          ? `${sessionDate.format(new Date(day.rows[0].date))} · 5-minute prices · ${day.timezone}`
+          ? `${sessionDate.format(new Date(rows[0].date))} · ${coverage} · ${timezone}${overnightSummary}`
           : "No usable intraday history returned.";
       } catch (error) {
         if (request === chartRequest) status.textContent = `Chart unavailable: ${error.message}`;
