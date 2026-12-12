@@ -2,9 +2,8 @@ name: Refresh market news
 on:
   workflow_dispatch:
   schedule:
-        - cron: "15,45 8,12,17 * * *"
-      timezone: "America/Toronto"
-
+        - cron: "15,45 13,17,22 * * *"
+  
 permissions:
   contents: write
 
