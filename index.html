@@ -3553,10 +3553,10 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
    ...row,
    price,
    price_currency: quotes.currencies?.[symbol],
-   snapshot_time: quotes.timestamp,
    close_time: isNumber(regularPrice) ? quotes.regular_market_times?.[symbol] : null,
    close_date: (!isNumber(regularPrice) || regularPrice === eodPrice)
-    ? (quotes.eod_dates?.[symbol] ?? quotes.price_dates?.[symbol]) : null,
+    ? (quotes.eod_dates?.[symbol] ?? (regular ? quotes.price_dates?.[symbol] : null))
+    : (regularPrice === close ? quotes.previous_close_dates?.[symbol] : null),
    overnight_price: quotes.overnight_quotes?.[symbol]?.price,
    overnight_time: quotes.overnight_quotes?.[symbol]?.time,
    after_hours_price: quotes.post_market_prices?.[symbol],
@@ -3586,14 +3586,14 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
  const closeDateFormat = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'America/New_York', month: 'short', day: 'numeric', year: 'numeric'
  });
- function regularQuoteTime(row) {
+ function regularQuoteLabel(row, session) {
   const time = quoteTime(row.close_time);
-  if (time) return time;
-  const snapshot = quoteTime(row.snapshot_time);
   const date = new Date(row.close_date + 'T12:00:00Z');
   const closeDate = Number.isFinite(date.getTime()) ? closeDateFormat.format(date) : '';
-  if (snapshot && closeDate) return 'Close ' + closeDate + ' · Snapshot ' + snapshot;
-  return snapshot ? 'Snapshot ' + snapshot : closeDate;
+  const label = session === 'premarket' ? 'Previous close'
+   : session || closeDate ? 'Last close' : 'Regular session';
+  const detail = label === 'Regular session' ? time : closeDate || time;
+  return detail ? label + ' · ' + detail : label;
  }
  function extendedSession(now) {
   const { weekday, hour, minute } = Object.fromEntries(
@@ -3623,9 +3623,8 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
    quote.append(' (', change, ')');
   }
   const timestamp = quoteTime(time);
-  const snapshot = quoteTime(row.snapshot_time);
   if (timestamp) quote.append(' · ' + timestamp);
-  else if (snapshot) quote.append(' · Snapshot ' + snapshot);
+  else quote.append(' · Quote time unavailable');
   cell.append(quote);
  }
  function tsxSnapshot() {
@@ -4005,7 +4004,7 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
     marketCap.textContent = cap(row.market_cap);
     const price = document.createElement('td');
     price.textContent = displayPrice(row);
-    const timestamp = !coins && isNumber(row.price) ? regularQuoteTime(row) : '';
+    const timestamp = !coins && isNumber(row.price) ? regularQuoteLabel(row, session) : '';
     if (timestamp) {
      const time = document.createElement('small');
      time.className = 'rs-top10-premarket';
@@ -4109,16 +4108,16 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
     status.textContent = 'Oldest quote as of ' + new Date(data.quoted_at).toLocaleString()
      + '. Refreshes every 5 minutes while open.';
    } else {
-    const quoteDate = new Date(quoteTimestamp);
-    status.textContent += Number.isFinite(quoteDate.getTime())
-     ? ' Quote snapshot ' + easternQuoteTime.format(quoteDate) + '.'
+    const refreshedAt = quoteTime(quoteTimestamp);
+    status.textContent += refreshedAt
+     ? ' Quotes last refreshed ' + refreshedAt + '.'
      : ' Stock quotes temporarily unavailable.';
    }
    document.getElementById('rs-top10-note').textContent = group === 'sp500-return'
     ? data.note + ' Daily change compares the latest regular-session quote with the previous close. Extended-hours quotes appear when supplied by the feed.'
     : coins ? data.note :
     (data.note || '') + ' Price and daily change use the latest available regular-session Yahoo Finance quote, compared with its previous close. Market caps come from the ranking source. The total row weights daily changes by the displayed market caps. The weighted change requires all ten market caps and daily changes.'
-    + (usEquityGroups.has(group) ? ' U.S. extended-hours quotes appear during the corresponding Eastern Time window when the feed supplies a price. Snapshot is the time the feed returned the prices.' : '')
+    + (usEquityGroups.has(group) ? ' U.S. extended-hours quotes appear during the corresponding Eastern Time window when the feed supplies a price.' : '')
     + (equityCard ? ' The exchange percentage divides the Top 10 market cap by the exchange capitalization shown on the card, using USD for both amounts.' : '');
    const source=document.getElementById('rs-top10-source');source.replaceChildren();try{const url=new URL(data.source_url);if(url.protocol==='https:'){const a=document.createElement('a');a.href=url.href;a.textContent='Data source: '+url.hostname;a.target='_blank';a.rel='noopener noreferrer';source.append(a);}}catch{}
   } catch (error) {
