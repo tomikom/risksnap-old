@@ -3549,16 +3549,26 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
   const eodPrice = quotes.eod_prices?.[symbol];
   const price = regularPrice ?? eodPrice;
   const close = quotes.previous_closes?.[symbol];
+  const regularTime = quotes.regular_market_times?.[symbol];
+  const postMarketTime = quotes.post_market_times?.[symbol];
+  const postMarketDate = exchangeQuoteDate(postMarketTime);
+  const regularDate = exchangeQuoteDate(regularTime) || (regular ? quotes.price_dates?.[symbol] : null);
+  const eodDate = quotes.eod_dates?.[symbol];
+  const previousDate = quotes.previous_close_dates?.[symbol];
+  const afterHoursCloseDate = isNumber(regularPrice) && isNumber(quotes.post_market_prices?.[symbol])
+   && postMarketDate && (regularDate === postMarketDate ||
+    (!regularDate && postMarketDate > (previousDate || eodDate || '') &&
+     isNumber(eodPrice) && regularPrice !== eodPrice)) ? postMarketDate : null;
   return {
    ...row,
    price,
    price_currency: quotes.currencies?.[symbol],
    comparison_close: close,
    comparison_date: quotes.previous_close_dates?.[symbol],
-   close_time: isNumber(regularPrice) ? quotes.regular_market_times?.[symbol] : null,
-   close_date: (!isNumber(regularPrice) || regularPrice === eodPrice)
-    ? (quotes.eod_dates?.[symbol] ?? (regular ? quotes.price_dates?.[symbol] : null))
-    : (regularPrice === close ? quotes.previous_close_dates?.[symbol] : null),
+   close_time: isNumber(regularPrice) ? regularTime : null,
+   close_date: afterHoursCloseDate ?? ((!isNumber(regularPrice) || regularPrice === eodPrice)
+    ? eodDate
+    : (regularPrice === close ? previousDate : null)),
    overnight_price: quotes.overnight_quotes?.[symbol]?.price,
    overnight_time: quotes.overnight_quotes?.[symbol]?.time,
    after_hours_price: quotes.post_market_prices?.[symbol],
@@ -3588,15 +3598,20 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
  const closeDateFormat = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'UTC', month: 'short', day: 'numeric'
  });
+ const exchangeDateFormat = new Intl.DateTimeFormat('sv-SE', {
+  timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit'
+ });
+ function exchangeQuoteDate(value) {
+  const time = new Date(value);
+  return value && Number.isFinite(time.getTime()) ? exchangeDateFormat.format(time) : '';
+ }
  function datedClose(date, heading = false) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '')) return '';
   const parsed = new Date(date + 'T00:00:00Z');
   if (!Number.isFinite(parsed.getTime())) return '';
   const [day, month] = closeDateFormat.format(parsed).split(' ');
   if (!heading) return day + '-' + month + ' Close';
-  const number = Number(day);
-  const suffix = number >= 11 && number <= 13 ? 'th' : ({1: 'st', 2: 'nd', 3: 'rd'}[number % 10] || 'th');
-  return number + suffix + ' ' + month + ' close';
+  return Number(day) + ' ' + month + ' close';
  }
  function regularQuoteLabel(row, session) {
   const dated = datedClose(row.close_date);
@@ -3609,7 +3624,7 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
   const latest = datedClose(row.close_date, true);
   const previous = datedClose(row.comparison_date, true);
   return latest && previous && row.comparison_date < row.close_date
-   ? latest + ' vs ' + previous : '';
+   ? 'From ' + previous + ' to ' + latest : '';
  }
  const closeHistoryCache = new Map();
  async function fillCompanyCloseDates(row, symbol, signal) {
@@ -3637,7 +3652,12 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
    const closes = cached.closes;
    const index = row.close_date ? closes.findIndex(([date]) => date === row.close_date) : closes.length - 1;
    const latest = closes[index];
-   const previous = closes[index - 1];
+   const previous = row.close_date
+    ? closes.findLast(([date]) => date < row.close_date)
+    : closes[index - 1];
+   if (row.close_date && previous && Math.abs(previous[1] - row.comparison_close) < 0.005) {
+    return { ...row, comparison_date: previous[0] };
+   }
    if (latest && previous && Math.abs(latest[1] - row.price) < 0.005 &&
        Math.abs(previous[1] - row.comparison_close) < 0.005) {
     return { ...row, close_date: latest[0], comparison_date: previous[0] };
