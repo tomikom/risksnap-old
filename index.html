@@ -3619,13 +3619,21 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
   const regularDate = exchangeQuoteDate(regularTime) ||
    (regular ? quotes.price_dates?.[symbol] : null);
   const closeTime = regularTime && easternSessionClock(new Date(regularTime));
+  const premarketPrice = quotes.pre_market_prices?.[symbol];
+  const premarketTime = quotes.pre_market_times?.[symbol];
+  const premarketChange = quotes.pre_market_changes?.[symbol];
+  const premarketDate = exchangeQuoteDate(premarketTime);
+  const matchesPremarketBase = regularDate && regularDate < premarketDate &&
+   isNumber(regularPrice) && isNumber(premarketPrice) && isNumber(premarketChange) &&
+   Math.abs(premarketPrice - premarketChange - regularPrice) < 0.005;
+  const isClosingQuote = (closeTime?.minutes >= 960 && closeTime.minutes < 965) || matchesPremarketBase;
   return {
    ...row,
    price_currency: quotes.currencies?.[symbol] ?? row.price_currency,
    reported_closes: [
     [quotes.previous_close_dates?.[symbol], quotes.previous_closes?.[symbol]],
     [quotes.eod_dates?.[symbol], quotes.eod_prices?.[symbol]],
-    [closeTime?.minutes === 960 ? regularDate : null, regularPrice]
+    [isClosingQuote ? regularDate : null, regularPrice]
    ],
    regular_price: regularPrice,
    regular_time: regularTime,
@@ -3634,8 +3642,10 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
    overnight_time: quotes.overnight_quotes?.[symbol]?.time,
    after_hours_price: quotes.post_market_prices?.[symbol],
    after_hours_time: quotes.post_market_times?.[symbol],
-   premarket_price: quotes.pre_market_prices?.[symbol],
-   premarket_time: quotes.pre_market_times?.[symbol]
+   premarket_price: premarketPrice,
+   premarket_time: premarketTime,
+   premarket_change: premarketChange,
+   premarket_change_percent: quotes.pre_market_change_percents?.[symbol]
   };
  }
  function displayPrice(row) {
@@ -3660,7 +3670,7 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
   timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit'
  });
  function normalizeQuoteTime(value) {
-  const seconds = typeof value === 'string' && /^\d{10}$/.test(value) ? Number(value) : value;
+  const seconds = typeof value === 'string' && /^\d{10,13}$/.test(value) ? Number(value) : value;
   return typeof seconds === 'number' && seconds > 0 && seconds < 1e12 ? seconds * 1000 : seconds;
  }
  function exchangeQuoteDate(value) {
@@ -3701,6 +3711,34 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
     closeHistoryCache.set(symbol, cached);
    }
    return { ...row, historical_closes: cached.closes };
+  } catch {
+   return row;
+  }
+ }
+ async function fillRecentCompanyClose(row, symbol, signal, now) {
+  const known = top10Quote(row, 'premarket', now);
+  const today = exchangeQuoteDate(now);
+  const { minutes } = easternSessionClock(now);
+  const latestPossible = exchangeQuoteDate(new Date(now.getTime() - (minutes < 960 ? 86400000 : 0)));
+  const latestWeekday = new Date(latestPossible + 'T00:00:00Z').getUTCDay();
+  const weekendDays = latestWeekday === 0 ? 2 : latestWeekday === 6 ? 1 : 0;
+  const expectedDate = new Date(Date.parse(latestPossible) - weekendDays * 86400000).toISOString().slice(0, 10);
+  const quoteDate = exchangeQuoteDate(row.premarket_time);
+  const feedChange = row.premarket_change_percent;
+  const calculatedChange = known.sessionPercent;
+  const mismatchedPremarket = minutes >= 240 && minutes < 570 && quoteDate === today &&
+   isNumber(calculatedChange) && isNumber(feedChange) && Math.abs(calculatedChange - feedChange) > 0.02;
+  if (known.closeDate >= expectedDate && !mismatchedPremarket) return row;
+  try {
+   const url = 'https://surface-203178530029.northamerica-northeast2.run.app/asset_intraday';
+   const response = await fetch(url + '?symbol=' + encodeURIComponent(symbol) + '&extended=1', {
+    signal: AbortSignal.any([signal, AbortSignal.timeout(6500)])
+   });
+   if (!response.ok) return row;
+   const day = await response.json();
+   const date = exchangeQuoteDate(day.eod_time);
+   if (!closeLabel(date) || !isNumber(day.eod_price) || day.eod_price <= 0) return row;
+   return { ...row, reported_closes: [...row.reported_closes, [date, day.eod_price]] };
   } catch {
    return row;
   }
@@ -4134,6 +4172,7 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
   return {
    ...row,
    closePrice,
+   closeDate: end,
    closeLabel: closeLabel(end),
    comparison,
    change_percent: percentChange(closePrice, closes.get(start)),
@@ -4225,10 +4264,13 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
    // The close history can still supply the comparison.
   }
   const quotedRows = rows.map((row, index) => companyQuote(row, symbols[index], quotes));
-  return {
-   rows: await Promise.all(quotedRows.map((row, index) => fillCompanyCloses(row, symbols[index], current.signal))),
-   timestamp: quotes.timestamp
-  };
+  const now = new Date();
+  const datedRows = await Promise.all(quotedRows.map(async (row, index) => {
+   const symbol = symbols[index];
+   const withHistory = await fillCompanyCloses(row, symbol, current.signal);
+   return fillRecentCompanyClose(withHistory, symbol, current.signal, now);
+  }));
+  return { rows: datedRows, timestamp: quotes.timestamp };
  }
  async function renderTsxReturnQuotes(current) {
   const ranking = savedTsxReturns();
