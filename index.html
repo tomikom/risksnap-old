@@ -12,47 +12,44 @@ title: RiskSnap — Market Risk Analysis
         </script>
 
 <style>
-.rs-phone-menu { display: none; }
-@media (max-width: 700px), (max-device-width: 700px) and (pointer: coarse) {
-  .rs-phone-menu {
-    display: block;
-    position: relative;
-    z-index: 50;
-    width: fit-content;
-    margin: 8px 0;
-    font: 700 15px/1.25 Arial, Helvetica, sans-serif;
-  }
-  .rs-phone-menu summary {
-    display: grid;
-    place-items: center;
-    width: 44px;
-    height: 44px;
-    border-radius: 8px;
-    background: #173b67;
-    color: white;
-    cursor: pointer;
-    list-style: none;
-  }
-  .rs-phone-menu summary::-webkit-details-marker { display: none; }
-  .rs-phone-menu-icon {
-    display: block;
-    width: 22px;
-    height: 2px;
-    border-radius: 2px;
-    background: currentColor;
-    box-shadow: 0 -7px currentColor, 0 7px currentColor;
-  }
-  .rs-phone-menu button {
-    margin-top: 6px;
-    min-height: 44px;
-    padding: 8px 14px;
-    border: 1px solid #a9bfd5;
-    border-radius: 8px;
-    background: #f8fbff;
-    color: #173b67;
-    font: inherit;
-    cursor: pointer;
-  }
+.rs-phone-menu {
+  display: block;
+  position: relative;
+  z-index: 50;
+  width: fit-content;
+  margin: 8px 0;
+  font: 700 15px/1.25 Arial, Helvetica, sans-serif;
+}
+.rs-phone-menu summary {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 8px;
+  background: #173b67;
+  color: white;
+  cursor: pointer;
+  list-style: none;
+}
+.rs-phone-menu summary::-webkit-details-marker { display: none; }
+.rs-phone-menu-icon {
+  display: block;
+  width: 22px;
+  height: 2px;
+  border-radius: 2px;
+  background: currentColor;
+  box-shadow: 0 -7px currentColor, 0 7px currentColor;
+}
+.rs-phone-menu button {
+  margin-top: 6px;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid #a9bfd5;
+  border-radius: 8px;
+  background: #f8fbff;
+  color: #173b67;
+  font: inherit;
+  cursor: pointer;
 }
 </style>
 <details class="rs-phone-menu">
@@ -2923,29 +2920,26 @@ async function rsReadKospiPerp() {
 </script>
 
 <style>
-.rs-risk-thoughts-link { display: none; }
-@media (max-width: 700px), (max-device-width: 700px) and (pointer: coarse) {
-  .rs-risk-thoughts-link {
-    position: sticky;
-    left: 12px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    width: fit-content;
-    min-height: 44px;
-    box-sizing: border-box;
-    margin: 0 0 10px 12px;
-    padding: 6px 12px;
-    border-radius: 8px;
-    background: #173b67;
-    color: #fff !important;
-    font: 700 15px/1.25 Arial, Helvetica, sans-serif;
-    text-decoration: none;
-  }
-  .rs-risk-thoughts-link span { color: #ffdc6d; font-size: 26px; line-height: 1; }
-  #rs-risk-thoughts { scroll-margin: 12px; }
+.rs-risk-thoughts-link {
+  position: sticky;
+  left: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: fit-content;
+  min-height: 44px;
+  box-sizing: border-box;
+  margin: 0 0 10px 12px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  background: #173b67;
+  color: #fff !important;
+  font: 700 15px/1.25 Arial, Helvetica, sans-serif;
+  text-decoration: none;
 }
+.rs-risk-thoughts-link span { color: #ffdc6d; font-size: 26px; line-height: 1; }
+#rs-risk-thoughts { scroll-margin: 12px; }
 /* Neutral, readable treatment for the three-column article area. */
 .row .column {
   color: #172536;
@@ -3624,10 +3618,11 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
   const eodPrice = quotes.eod_prices?.[symbol];
   const price = regularPrice ?? eodPrice;
   const close = quotes.previous_closes?.[symbol];
-  const regularTime = quotes.regular_market_times?.[symbol];
+  const regularTime = normalizeQuoteTime(quotes.regular_market_times?.[symbol]);
+  const priceDate = quotes.prices?.[symbol] === regularPrice ? quotes.price_dates?.[symbol] : null;
   const postMarketTime = quotes.post_market_times?.[symbol];
   const postMarketDate = exchangeQuoteDate(postMarketTime);
-  const regularDate = exchangeQuoteDate(regularTime) || (regular ? quotes.price_dates?.[symbol] : null);
+  const regularDate = exchangeQuoteDate(regularTime) || priceDate;
   const eodDate = quotes.eod_dates?.[symbol];
   const previousDate = quotes.previous_close_dates?.[symbol];
   const regularClock = regularTime && easternSessionClock(new Date(regularTime));
@@ -3683,8 +3678,12 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
  const exchangeDateFormat = new Intl.DateTimeFormat('sv-SE', {
   timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit'
  });
+ function normalizeQuoteTime(value) {
+  const seconds = typeof value === 'string' && /^\d{10}$/.test(value) ? Number(value) : value;
+  return typeof seconds === 'number' && seconds > 0 && seconds < 1e12 ? seconds * 1000 : seconds;
+ }
  function exchangeQuoteDate(value) {
-  const time = new Date(value);
+  const time = new Date(normalizeQuoteTime(value));
   return value && Number.isFinite(time.getTime()) ? exchangeDateFormat.format(time) : '';
  }
  function datedClose(date, heading = false) {
@@ -3705,12 +3704,20 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
  function closeComparisonLabel(row) {
   const latest = datedClose(row.close_date, true);
   const previous = datedClose(row.comparison_date, true);
-  return latest && previous && row.comparison_date < row.close_date
-   ? 'From ' + previous + ' to ' + latest : '';
+  if (latest && previous && row.comparison_date >= row.close_date) return '';
+  if (previous) {
+   const [day, month] = previous.split(' ');
+   return 'Change vs. ' + month + ' ' + day + ' close';
+  }
+  if (latest) {
+   const [day, month] = latest.split(' ');
+   return month + ' ' + day + ' close vs. previous close';
+  }
+  return '';
  }
  const closeHistoryCache = new Map();
  async function fillCompanyCloseDates(row, symbol, signal) {
-  if (!isNumber(row.change_percent) || closeComparisonLabel(row)) return row;
+  if (!isNumber(row.change_percent) || (row.close_date && row.comparison_date)) return row;
   try {
    let cached = closeHistoryCache.get(symbol);
    if (!cached || cached.expires < Date.now()) {
@@ -4288,7 +4295,7 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
     (data.note || '') + ' Price and daily change use the latest available regular-session Yahoo Finance quote, compared with its previous close. Market caps come from the ranking source. The total row weights daily changes by the displayed market caps. The weighted change requires all ten market caps and daily changes.'
     + (usEquityGroups.has(group) ? ' U.S. extended-hours quotes appear during the corresponding Eastern Time window when the feed supplies a price.' : '')
     + (equityCard ? ' The exchange percentage divides the Top 10 market cap by the exchange capitalization shown on the card, using USD for both amounts.' : '');
-   if (!coins && rows.some(row => isNumber(row.change_percent) && !closeComparisonLabel(row))) {
+   if (!coins && rows.some(row => isNumber(row.change_percent) && (!row.close_date || !row.comparison_date))) {
     const datedRows = await Promise.all(rows.map(row =>
      fillCompanyCloseDates(row, companyQuoteSymbol(row, group), current.signal)));
     if (current !== controller || active?.[0] !== group) return;
