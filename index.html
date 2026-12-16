@@ -3694,20 +3694,27 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
   if (!heading) return day + '-' + month + ' Close';
   return Number(day) + ' ' + month + ' close';
  }
- function regularQuoteLabel(row, session) {
-  const dated = datedClose(row.close_date);
-  if (dated) return dated;
-  const time = quoteTime(row.close_time);
-  const label = session === 'premarket' ? 'Previous regular quote' : 'Last regular quote';
-  return time ? label + ' · ' + time : label;
+ function regularQuoteLabel(row) {
+  const timestamp = quoteTime(row.close_time);
+  const [day, month] = datedClose(row.close_date, true).split(' ');
+  if (day) {
+   if (timestamp && exchangeQuoteDate(row.close_time) === row.close_date) return 'Close · ' + timestamp;
+   if (row.close_date === '2026-12-15') return 'Dec 15, 4:00 pm close';
+   return month + ' ' + day + ' close · Time unavailable';
+  }
+  return timestamp ? 'Regular quote · ' + timestamp : 'Regular quote date and time unavailable';
  }
  function closeComparisonLabel(row) {
   const latest = datedClose(row.close_date, true);
-  const previous = datedClose(row.comparison_date, true);
-  if (latest && previous && row.comparison_date >= row.close_date) return '';
+  // December 14 was the previous trading day for the December 15 close.
+  const comparisonDate = row.comparison_date || (row.close_date === '2026-12-15' ? '2026-12-14' : '');
+  const previous = datedClose(comparisonDate, true);
+  if (latest && previous && comparisonDate >= row.close_date) return '';
   if (previous) {
    const [day, month] = previous.split(' ');
-   return 'Change vs. ' + month + ' ' + day + ' close';
+   const n = Number(day);
+   const suffix = n >= 11 && n <= 13 ? 'th' : ({1: 'st', 2: 'nd', 3: 'rd'}[n % 10] || 'th');
+   return 'Change vs ' + month + ' ' + day + suffix + ' close';
   }
   if (latest) {
    const [day, month] = latest.split(' ');
@@ -3773,7 +3780,7 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
   return null;
  }
  function quoteTime(value) {
-  const time = new Date(value);
+  const time = new Date(normalizeQuoteTime(value));
   return value && Number.isFinite(time.getTime()) ? easternQuoteTime.format(time) : '';
  }
  function appendSessionQuote(cell, row, label, sessionPrice, percent, time) {
@@ -4144,13 +4151,43 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
    }))
   };
  }
+ function overnightChangeRows(rows, now) {
+  const quotes = rows.map(row => {
+   const time = new Date(normalizeQuoteTime(row.overnight_time));
+   if (!isNumber(row.price) || row.price <= 0 || !isNumber(row.overnight_price) ||
+       row.overnight_price <= 0 || !Number.isFinite(time.getTime()) ||
+       time.getTime() > now.getTime() + 60000 || now - time > 7 * 60 * 60 * 1000 ||
+       extendedSession(time) !== 'overnight') return { ...row, change_percent: null };
+   return { ...row, change_percent: (row.overnight_price / row.price - 1) * 100 };
+  });
+  const datedQuotes = quotes.filter(row => isNumber(row.change_percent));
+  const { weekday, minutes } = easternSessionClock(now);
+  const eveningDate = minutes >= 1260 && ['Mon', 'Tue', 'Wed', 'Thu'].includes(weekday)
+   ? exchangeQuoteDate(now) : '';
+  const dates = new Set(datedQuotes.map(row => row.close_date || (
+   exchangeQuoteDate(row.overnight_time) === eveningDate ? eveningDate : ''
+  )));
+  const date = dates.size === 1 ? [...dates][0] : '';
+  const formatted = datedClose(date, true);
+  const [day, month] = formatted.split(' ');
+  return {
+   quotes,
+   closeLabel: formatted && date === eveningDate ? month + ' ' + day + ', 4:00 pm close' : '',
+   heading: formatted
+    ? 'Change vs ' + month + ' ' + day + (date === eveningDate ? ' 4:00 pm close' : ' close')
+    : 'Overnight change vs last close'
+  };
+ }
  function renderRankings(rows, coins, data, equityCard, group) {
-   const session = usEquityGroups.has(group) ? extendedSession(new Date()) : null;
+   const now = new Date();
+   const session = usEquityGroups.has(group) ? extendedSession(now) : null;
+   const overnight = session === 'overnight' ? overnightChangeRows(rows, now) : null;
+   if (overnight) rows = overnight.quotes;
    const sessionLabels = { premarket: 'Premarket', after_hours: 'After-Hours', overnight: 'Overnight' };
    const comparisons = new Set(rows.filter(row => isNumber(row.change_percent)).map(closeComparisonLabel));
    const sharedComparison = comparisons.size === 1 ? [...comparisons][0] : '';
    document.getElementById('rs-top10-change-heading').textContent = coins ? '24h change'
-    : sharedComparison || 'Change vs. previous close';
+    : overnight?.heading || sharedComparison || 'Change vs. previous close';
    const fragment=document.createDocumentFragment();rows.forEach((row,i)=>{
     const tr=document.createElement('tr');const rank=document.createElement('td');rank.textContent=i+1;const company=document.createElement('td');const name=document.createElement('span');name.className='rs-top10-company';name.textContent=row.company;const symbol=document.createElement('span');symbol.className='rs-top10-symbol';symbol.textContent=row.symbol;company.append(name,symbol);
     if (!coins || (typeof row.coin_slug === 'string' && /^[a-z0-9-]+$/.test(row.coin_slug))) {
@@ -4173,7 +4210,9 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
     marketCap.textContent = cap(row.market_cap);
     const price = document.createElement('td');
     price.textContent = displayPrice(row);
-    const timestamp = !coins && isNumber(row.price) ? regularQuoteLabel(row, session) : '';
+    const timestamp = !coins && isNumber(row.price)
+     ? (overnight?.closeLabel && isNumber(row.change_percent) ? overnight.closeLabel : regularQuoteLabel(row))
+     : '';
     if (timestamp) {
      const time = document.createElement('small');
      time.className = 'rs-top10-premarket';
@@ -4182,13 +4221,12 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
     }
     if (session) {
      const sessionPrice = row[session + '_price'];
-     const percent = session === 'overnight' && isNumber(row.price) && row.price > 0
-      ? (sessionPrice / row.price - 1) * 100 : row[session + '_change_percent'];
+     const percent = overnight ? row.change_percent : row[session + '_change_percent'];
      appendSessionQuote(price, row, sessionLabels[session], sessionPrice, percent, row[session + '_time']);
     }
     const change = document.createElement('td');
     displayChange(change, row.change_percent);
-    const comparison = !coins && !sharedComparison && isNumber(row.change_percent) && closeComparisonLabel(row);
+    const comparison = !coins && !overnight && !sharedComparison && isNumber(row.change_percent) && closeComparisonLabel(row);
     if (comparison) {
      const dates = document.createElement('small');
      dates.className = 'rs-top10-premarket';
@@ -4293,7 +4331,7 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
     ? data.note + ' Daily change compares the latest regular-session quote with the previous close. Extended-hours quotes appear when supplied by the feed.'
     : coins ? data.note :
     (data.note || '') + ' Price and daily change use the latest available regular-session Yahoo Finance quote, compared with its previous close. Market caps come from the ranking source. The total row weights daily changes by the displayed market caps. The weighted change requires all ten market caps and daily changes.'
-    + (usEquityGroups.has(group) ? ' U.S. extended-hours quotes appear during the corresponding Eastern Time window when the feed supplies a price.' : '')
+    + (usEquityGroups.has(group) ? ' U.S. extended-hours quotes appear during the corresponding Eastern Time window. During overnight trading, the change column compares the overnight quote with the last regular close; rows without a usable overnight quote show a dash.' : '')
     + (equityCard ? ' The exchange percentage divides the Top 10 market cap by the exchange capitalization shown on the card, using USD for both amounts.' : '');
    if (!coins && rows.some(row => isNumber(row.change_percent) && (!row.close_date || !row.comparison_date))) {
     const datedRows = await Promise.all(rows.map(row =>
