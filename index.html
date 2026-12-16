@@ -3618,7 +3618,7 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
   if (group === 'tsx' && !symbol.endsWith('.TO')) return symbol.replace(/\./g, '-') + '.TO';
   return symbol.replace(/^BRK\.([AB])$/, 'BRK-$1').replace(/^BF\.([AB])$/, 'BF-$1');
  }
- function companyQuote(row, symbol, quotes) {
+ function companyQuote(row, symbol, quotes, now = new Date()) {
   const regular = quotes.quote_fields?.[symbol] === 'regularMarketPrice';
   const regularPrice = quotes.regular_market_prices?.[symbol] ?? (regular ? quotes.prices?.[symbol] : null);
   const eodPrice = quotes.eod_prices?.[symbol];
@@ -3630,6 +3630,13 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
   const regularDate = exchangeQuoteDate(regularTime) || (regular ? quotes.price_dates?.[symbol] : null);
   const eodDate = quotes.eod_dates?.[symbol];
   const previousDate = quotes.previous_close_dates?.[symbol];
+  const regularClock = regularTime && easternSessionClock(new Date(regularTime));
+  const nowClock = easternSessionClock(now);
+  const today = exchangeQuoteDate(now);
+  const completedRegularDate = isNumber(regularPrice) && datedClose(regularDate) &&
+   (!previousDate || regularDate > previousDate) &&
+   (regularDate < today || (regularDate === today && nowClock.minutes >= 960)) &&
+   (!regularClock || regularClock.minutes >= 959) ? regularDate : null;
   const afterHoursCloseDate = isNumber(regularPrice) && isNumber(quotes.post_market_prices?.[symbol])
    && postMarketDate && (regularDate === postMarketDate ||
     (!regularDate && postMarketDate > (previousDate || eodDate || '') &&
@@ -3641,7 +3648,7 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
    comparison_close: close,
    comparison_date: quotes.previous_close_dates?.[symbol],
    close_time: isNumber(regularPrice) ? regularTime : null,
-   close_date: afterHoursCloseDate ?? ((!isNumber(regularPrice) || regularPrice === eodPrice)
+   close_date: completedRegularDate ?? afterHoursCloseDate ?? ((!isNumber(regularPrice) || regularPrice === eodPrice)
     ? eodDate
     : (regularPrice === close ? previousDate : null)),
    overnight_price: quotes.overnight_quotes?.[symbol]?.price,
@@ -3692,7 +3699,7 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
   const dated = datedClose(row.close_date);
   if (dated) return dated;
   const time = quoteTime(row.close_time);
-  const label = session === 'premarket' ? 'Previous close' : session ? 'Last close' : 'Regular session';
+  const label = session === 'premarket' ? 'Previous regular quote' : 'Last regular quote';
   return time ? label + ' · ' + time : label;
  }
  function closeComparisonLabel(row) {
@@ -3742,11 +3749,15 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
   }
   return row;
  }
- function extendedSession(now) {
+ function easternSessionClock(now) {
+  if (!Number.isFinite(now.getTime())) return null;
   const { weekday, hour, minute } = Object.fromEntries(
    easternClock.formatToParts(now).map(({ type, value }) => [type, value])
   );
-  const minutes = Number(hour) * 60 + Number(minute);
+  return { weekday, minutes: Number(hour) * 60 + Number(minute) };
+ }
+ function extendedSession(now) {
+  const { weekday, minutes } = easternSessionClock(now);
   const weekdaySession = weekday !== 'Sat' && weekday !== 'Sun';
   if (weekdaySession && minutes >= 240 && minutes < 570) return 'premarket';
   if (weekdaySession && minutes >= 960 && minutes < 1200) return 'after_hours';
@@ -4132,7 +4143,7 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
    const comparisons = new Set(rows.filter(row => isNumber(row.change_percent)).map(closeComparisonLabel));
    const sharedComparison = comparisons.size === 1 ? [...comparisons][0] : '';
    document.getElementById('rs-top10-change-heading').textContent = coins ? '24h change'
-    : sharedComparison || 'Regular session change';
+    : sharedComparison || 'Change vs. previous close';
    const fragment=document.createDocumentFragment();rows.forEach((row,i)=>{
     const tr=document.createElement('tr');const rank=document.createElement('td');rank.textContent=i+1;const company=document.createElement('td');const name=document.createElement('span');name.className='rs-top10-company';name.textContent=row.company;const symbol=document.createElement('span');symbol.className='rs-top10-symbol';symbol.textContent=row.symbol;company.append(name,symbol);
     if (!coins || (typeof row.coin_slug === 'string' && /^[a-z0-9-]+$/.test(row.coin_slug))) {
@@ -4300,7 +4311,7 @@ section.rs-global-markets.rs-market-indicators .rs-global-markets__status {
   returnHeading.textContent = tsxReturn ? 'YTD price return' : 'YTD total return';
   document.getElementById('rs-top10-cap-heading').hidden = tsxReturn;
   document.getElementById('rs-top10-asset-heading').textContent=group[0]==='coins'?'Coin / symbol':'Company / symbol';
-  document.getElementById('rs-top10-change-heading').textContent=group[0]==='coins'?'24h change':'Regular session change';document.getElementById('rs-top10-note').textContent='';document.getElementById('rs-top10-source').replaceChildren();if(!dialog.open)dialog.showModal();if(tsxReturn){
+  document.getElementById('rs-top10-change-heading').textContent=group[0]==='coins'?'24h change':'Change vs. previous close';document.getElementById('rs-top10-note').textContent='';document.getElementById('rs-top10-source').replaceChildren();if(!dialog.open)dialog.showModal();if(tsxReturn){
    document.getElementById('rs-top10-note').textContent = 'CAD price return since the prior year’s final trading close. Dividends are excluded. Membership is from the December 9, 2026 snapshot. Only companies with a year-end price and a quote for the latest available session are ranked.';
    const source = document.createElement('a');
    source.href = 'https://equibles.com/indexes/sp-tsx-composite';
