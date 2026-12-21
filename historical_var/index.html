@@ -1,15 +1,15 @@
 ---
-layout: portfolio_optimization-template
-title: Portfolio Optimization
+layout: historical_var-template
+title: Historical Value at Risk (HVaR)
 ---
 <div class="text-section optimization-page">
   <section class="optimization-section" aria-labelledby="portfolioSelectionHeading">
   <h2 id="portfolioSelectionHeading" class="optimization-section-title">A. Portfolio Selection</h2>
-  <p class="optimization-intro">
+<!--  <p class="optimization-intro">
     Simulate long-only portfolios using RiskSnap's existing correlation, volatility,
     EWMA return, dividend-yield and 1-year USD risk-free data. Each simulation is numbered
     so its Sharpe Ratio can be inspected independently.
-  </p>
+  </p>-->
 
   <div class="optimization-controls">
     <div class="optimization-card">
@@ -32,7 +32,7 @@ title: Portfolio Optimization
     </div>
   </div>
 
-  <div class="optimization-settings">
+  <!--<div class="optimization-settings">
     <label>Risk lookback
       <select id="optLookback">
         <option value="25">25 Day</option>
@@ -119,7 +119,7 @@ title: Portfolio Optimization
         <tbody id="optTopBody"></tbody>
       </table>
     </div>
-  </div>
+  </div>-->
 
   <div id="simulationInspector" class="opt-panel inspector-panel" hidden>
     <div class="inspector-header">
@@ -127,13 +127,13 @@ title: Portfolio Optimization
         <div class="opt-panel-title">Portfolio Holdings</div>
         <div class="opt-chart-note">The displayed volatility and Sharpe use ordinary equities only. Futures units, agreed price, initial margin and current gain/loss are shown separately. Initial-margin defaults are IBKR Canada/US overnight requirements in USD as of September 20, 2026 and remain editable.</div>
       </div>
-      <div class="inspector-controls">
+     <!-- <div class="inspector-controls">
         <label for="inspectSimulationNumber">Simulation #</label>
         <input id="inspectSimulationNumber" type="number" min="0" step="1" value="0">
         <button id="inspectSimulationButton" type="button">Pull Simulation</button>
         <button id="savePortfolio" type="button" disabled>Save Portfolio</button>
         <button id="downloadSimulationCsv" type="button" disabled>Download Simulation CSV</button>
-      </div>
+      </div>-->
     </div>
 
     <div id="inspectSummary" class="inspect-summary"></div>
