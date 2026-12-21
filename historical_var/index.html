@@ -1,5 +1,5 @@
 ---
-layout: historical_var-template
+layout: portfolio_optimization-template
 title: Historical VaR
 ---
 <div class="text-section optimization-page">
@@ -77,6 +77,9 @@ title: Historical VaR
 
   <section class="optimization-section risk-section" aria-labelledby="riskCalculationHeading">
   <h2 id="riskCalculationHeading" class="optimization-section-title">Historical VaR</h2>
+  <p><strong>Historical Value at Risk (HVaR)</strong> estimates a portfolio’s loss threshold over a given time horizon. It applies past market moves to the current holdings, then ranks the hypothetical gains and losses from worst to best.</p>
+  <p>On RiskSnap, the <strong>one-day 99% HVaR</strong> is the <strong>third-worst daily profit or loss</strong> among the latest <strong>250 observations</strong>. A reading of <strong>−$12,000</strong> represents an estimated one-day loss threshold of $12,000 at the 99% confidence level. Larger losses are possible.</p>
+  <p><strong>Expected Shortfall</strong> is the average of the three worst daily outcomes in that same sample.</p>
   <div class="var-run-controls">
     <p class="optimization-section-note">Calculate Historical VaR and Expected Shortfall for the selected portfolio.</p>
     <button id="calculateVar" type="button">Calculate VaR</button>
