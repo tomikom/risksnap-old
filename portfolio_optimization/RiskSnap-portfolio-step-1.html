@@ -62,9 +62,9 @@ title: Portfolio Optimization
     <strong>Sharpe:</strong>
     (weighted EWMA price return + weighted TTM dividend yield − 1Y USD risk-free rate)
     ÷ portfolio volatility.
-    Equities use whole shares. Futures use fractional contract equivalents for the optimized
-    exposure, with an editable whole-contract implementation check. Change the investment amount
-    to see how the contract equivalents scale.
+    Optimization and its volatility and Sharpe statistics currently use ordinary equities only.
+    Futures and equity options remain available in loaded portfolios and are shown separately,
+    but are excluded until combined derivative-risk calculations are connected.
     <span id="optAsOf"></span>
   </div>
 
@@ -72,7 +72,7 @@ title: Portfolio Optimization
     <div id="loadedPortfolioMetric" class="opt-metric" hidden>
       <div class="opt-metric-label">Loaded Portfolio</div>
       <div id="loadedPortfolioValue" class="opt-metric-value">—</div>
-      <button id="inspectLoadedPortfolio" type="button">Inspect &amp; HVaR</button>
+      <button id="inspectLoadedPortfolio" type="button">Inspect</button>
     </div>
     <div class="opt-metric">
       <div class="opt-metric-label">Maximum Sharpe</div>
@@ -125,7 +125,7 @@ title: Portfolio Optimization
     <div class="inspector-header">
       <div>
         <div class="opt-panel-title">Portfolio Holdings</div>
-        <div class="opt-chart-note">All risk calculations use the holdings shown below. Shares may be edited before calculating or saving.</div>
+        <div class="opt-chart-note">The displayed volatility and Sharpe use ordinary equities only. Futures units, agreed price, initial margin and current gain/loss are shown separately. Initial-margin defaults are IBKR Canada/US overnight requirements in USD as of September 20, 2026 and remain editable.</div>
       </div>
       <div class="inspector-controls">
         <label for="inspectSimulationNumber">Simulation #</label>
@@ -149,10 +149,12 @@ title: Portfolio Optimization
             <th>USD FX</th>
             <th>USD Price</th>
             <th>Target $</th>
-            <th>Shares</th>
-            <th>Equivalent Contracts</th>
-            <th>Rounded Contracts</th>
-            <th>Actual $</th>
+            <th>Units</th>
+            <th>Agreed Price</th>
+            <th>Contracts</th>
+            <th>Initial Margin $</th>
+            <th>Exposure $</th>
+            <th>Current Value $</th>
             <th>EWMA Price Return</th>
             <th>TTM Div Yield</th>
             <th>Wtd Price Return</th>
@@ -165,6 +167,26 @@ title: Portfolio Optimization
       </table>
     </div>
 
+    <div class="opt-options-panel">
+      <div class="opt-panel-title">Equity Options</div>
+      <div class="opt-option-entry">
+        <label>Underlying <select id="optOptionUnderlying"></select></label>
+        <label>Trade date <input id="optOptionTradeDate" type="date"></label>
+        <label>Expiry <input id="optOptionExpiry" type="date"></label>
+        <label>Strike <input id="optOptionStrike" type="number" min="0" step="any"></label>
+        <label>Type <select id="optOptionType"><option value="call">Call</option><option value="put">Put</option></select></label>
+        <label>Contracts <input id="optOptionContracts" type="number" step="1" value="1"></label>
+        <button id="optOptionAdd" type="button">Add option</button>
+      </div>
+      <div class="opt-chart-note">Signed contracts: positive is long and negative is short. Multiplier 100. Standard, unadjusted listed equity options only. Options and futures are excluded from the displayed volatility and Sharpe until combined derivative-risk calculations are connected.</div>
+      <div class="opt-table-wrap">
+        <table class="opt-table">
+          <thead><tr><th>Underlying</th><th>Trade date</th><th>Expiry</th><th>Strike</th><th>Put/Call</th><th>Contracts</th><th>Multiplier</th><th></th></tr></thead>
+          <tbody id="optOptionsBody"><tr><td colspan="8">No equity options added.</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
     <div class="sharpe-check-box">
       <div><strong>Manual Sharpe check</strong></div>
       <div id="inspectFormula">—</div>
@@ -172,46 +194,6 @@ title: Portfolio Optimization
   </div>
   </section>
 
-  <section class="optimization-section risk-section" aria-labelledby="riskCalculationHeading">
-  <h2 id="riskCalculationHeading" class="optimization-section-title">B. Risk Calculation — VaR</h2>
-  <div class="var-run-controls">
-    <p class="optimization-section-note">Calculate Historical VaR and Expected Shortfall for the selected preset, saved portfolio, or inspected simulation.</p>
-    <button id="calculateVar" type="button">Calculate VaR</button>
-  </div>
-  <div id="optVarPanel" class="opt-panel">
-    <div class="var-header">
-      <div>
-        <div class="opt-panel-title">Historical VaR and Expected Shortfall</div>
-        <div class="opt-chart-note">The inspected portfolio’s fixed holdings are marked to market on each historical date. Daily P&amp;L is the current MTM minus the previous MTM. Observations are equally weighted and plotted chronologically. The current data service supplies a maximum 250-day history; this will be extended to two years later.</div>
-      </div>
-      <button id="downloadVarCsv" type="button" disabled>Download VaR CSV</button>
-    </div>
-    <div id="optVarSummary" class="inspect-summary"></div>
-    <div class="opt-chart-note">The solid red line is the 99% Historical VaR threshold. The dashed dark-red line is Expected Shortfall, the average of the worst 1% of observations. Red points are VaR breaches.</div>
-    <div id="optVarChart" class="opt-var-chart"></div>
-
-    <div class="stress-divider"></div>
-    <div class="stress-header">
-      <div>
-        <div class="opt-panel-title">Historical Stress Period</div>
-        <div class="opt-chart-note">Apply the inspected portfolio’s fixed holdings to a selected market episode. Prices and FX are cleaned separately on calendar dates, forward-filled, converted to USD, and then reduced to Monday–Friday observations.</div>
-      </div>
-      <button id="downloadStressCsv" type="button" disabled>Download Stress CSV</button>
-    </div>
-    <div class="stress-controls">
-      <label for="stressScenario"><strong>Scenario</strong></label>
-      <select id="stressScenario"></select>
-      <button id="calculateStress" type="button">Calculate Stress VaR</button>
-      <span id="stressScenarioPrompt" class="stress-scenario-prompt">Select scenario first</span>
-    </div>
-    <div id="stressScenarioNote" class="stress-scenario-note"></div>
-    <div id="stressStatus" class="opt-status" aria-live="polite"></div>
-    <div id="stressSummary" class="inspect-summary" hidden></div>
-    <div class="opt-chart-note">Securities without data at the start of the period are omitted and identified below.</div>
-    <div id="stressVarChart" class="opt-var-chart"></div>
-    <div id="stressExcluded" class="stress-excluded" hidden></div>
-  </div>
-  </section>
 </div>
 
 <style>
@@ -235,17 +217,6 @@ h1 { color:white; text-align:center; background-color:#3A5FCD; }
 }
 .optimization-section-note { margin:0; color:#555; }
 .risk-section { background:#fbfcff; }
-.var-run-controls { display:flex; align-items:center; justify-content:space-between; gap:14px; flex-wrap:wrap; }
-.var-run-controls button {
-  cursor:pointer; border:1px solid #284ca8; border-radius:5px; background:#3A5FCD;
-  color:#fff; padding:8px 15px; font:inherit; font-weight:700;
-}
-.var-run-controls button:hover { background:#2f50b2; }
-.var-run-controls button:disabled { opacity:.55; cursor:default; }
-.var-portfolio-button {
-  border:0; background:none; color:#244fae; padding:0; font:inherit;
-  font-weight:700; text-decoration:underline; cursor:pointer;
-}
 .optimization-intro { margin:0 0 14px; }
 .optimization-controls {
   display:grid;
@@ -362,6 +333,8 @@ h1 { color:white; text-align:center; background-color:#3A5FCD; }
 .opt-table th:first-child, .opt-table td:first-child { text-align:left; }
 .opt-table tfoot td { font-weight:700; border-top:2px solid #999; }
 .opt-contract-input,
+.opt-futures-units-input,
+.opt-margin-input,
 .opt-share-input {
   width:72px;
   padding:3px 5px;
@@ -370,6 +343,18 @@ h1 { color:white; text-align:center; background-color:#3A5FCD; }
   text-align:right;
   font:inherit;
 }
+.opt-margin-input { width:92px; }
+.opt-options-panel { margin-top:14px; padding-top:12px; border-top:1px solid #ddd; }
+.opt-option-entry { display:flex; gap:9px; align-items:flex-end; flex-wrap:wrap; margin:7px 0; }
+.opt-option-entry label { display:flex; flex-direction:column; gap:3px; font-size:11px; color:#555; }
+.opt-option-entry input, .opt-option-entry select { min-height:30px; padding:4px 6px; box-sizing:border-box; }
+#optOptionUnderlying { min-width:120px; }
+#optOptionStrike { width:95px; }
+#optOptionContracts { width:80px; }
+#optOptionAdd, .opt-option-remove { cursor:pointer; border:1px solid #9eb6ce; border-radius:4px; background:#edf5ff; color:#244c73; padding:5px 9px; }
+.opt-option-field { padding:3px 5px; box-sizing:border-box; }
+input.opt-option-field[type="date"] { width:132px; }
+input.opt-option-field[type="number"] { width:92px; text-align:right; }
 .inspector-header {
   display:flex;
   justify-content:space-between;
@@ -405,35 +390,6 @@ h1 { color:white; text-align:center; background-color:#3A5FCD; }
   font-size:12px;
   line-height:1.5;
 }
-.var-header { display:flex; justify-content:space-between; gap:12px; align-items:flex-start; flex-wrap:wrap; }
-.var-header button { cursor:pointer; border:1px solid #999; border-radius:4px; background:#fff; padding:5px 9px; }
-.var-header button:hover { background:#f0f4ff; border-color:#7188c7; }
-.var-header button:disabled { opacity:.55; cursor:default; }
-.opt-var-chart { width:100%; min-height:330px; overflow:hidden; }
-.opt-var-chart svg { display:block; width:100%; height:auto; background:#fff; }
-.var-series { fill:none; stroke:#145da0; stroke-width:1.25; }
-.var-zero { stroke:#777; stroke-width:1; }
-.var-threshold { stroke:#d7191c; stroke-width:2; }
-.var-es { stroke:#7f0000; stroke-width:1.7; stroke-dasharray:7 5; }
-.var-breach { fill:#d7191c; stroke:#fff; stroke-width:.6; }
-.var-hover-point { fill:transparent; stroke:none; cursor:crosshair; }
-.stress-divider { border-top:2px solid #ccd5e5; margin:22px 0 14px; }
-.stress-header { display:flex; justify-content:space-between; gap:12px; align-items:flex-start; flex-wrap:wrap; }
-.stress-header button { cursor:pointer; border:1px solid #999; border-radius:4px; background:#fff; padding:5px 9px; }
-.stress-header button:hover { background:#f0f4ff; border-color:#7188c7; }
-.stress-header button:disabled { opacity:.55; cursor:default; }
-.stress-controls { display:flex; align-items:center; gap:9px; flex-wrap:wrap; margin:11px 0 3px; }
-.stress-controls select { min-width:230px; padding:6px 8px; border:1px solid #aaa; border-radius:5px; background:#fff; font:inherit; }
-.stress-controls button { cursor:pointer; border:1px solid #284ca8; border-radius:5px; background:#3A5FCD; color:#fff; padding:7px 12px; font:inherit; font-weight:700; }
-.stress-controls button:hover { background:#2f50b2; }
-.stress-controls button:disabled { opacity:.55; cursor:default; }
-.stress-scenario-prompt { color:#8a5a00; font-size:12px; font-weight:700; }
-.stress-scenario-note { color:#444; font-size:12px; line-height:1.45; margin:3px 0 5px; }
-.stress-scenario-table { width:100%; border-collapse:collapse; margin:8px 0 10px; background:#fff; }
-.stress-scenario-table th, .stress-scenario-table td { border:1px solid #d8deea; padding:7px 9px; text-align:left; vertical-align:top; }
-.stress-scenario-table th { background:#eef3fb; color:#243b68; }
-.stress-scenario-table td:nth-child(2) { white-space:nowrap; }
-.stress-excluded { margin:8px 0 2px; padding:8px 10px; border-left:3px solid #d29b20; background:#fff8e5; color:#54420f; font-size:12px; line-height:1.45; }
 @media(max-width:980px) {
   .optimization-controls { grid-template-columns:1fr; }
   .optimization-summary { grid-template-columns:repeat(2,minmax(160px,1fr)); }
@@ -451,46 +407,28 @@ const OPT_FX_HISTORY_ENDPOINT = "https://surface-203178530029.northamerica-north
 const OPT_PORTFOLIOS_KEY = "RiskSnapSavedPortfolios";
 const OPT_MAX_ASSETS = 20;
 const OPT_CONFIG_ENDPOINT = "https://surface-203178530029.northamerica-northeast2.run.app/risksnap_config";
-const OPT_STRESS_ENDPOINT = "https://surface-203178530029.northamerica-northeast2.run.app/stress_history";
 let OPT_PRESETS = {};
 let OPT_SECURITY_META = {};
 
-const OPT_STRESS_SCENARIOS = [
-  {
-    id:"dotcom", label:"Dot-com collapse", start:"2000-03-10", end:"2002-10-10",
-    description:"Technology-bubble collapse from the Nasdaq peak to its eventual trough."
-  },
-  {
-    id:"gfc", label:"Global Financial Crisis", start:"2008-09-15", end:"2009-03-09",
-    description:"Lehman failure, credit-market seizure and the equity-market decline to the March 2009 low."
-  },
-  {
-    id:"covid", label:"COVID crash", start:"2020-02-19", end:"2020-04-30",
-    description:"Pandemic shutdowns, the rapid market collapse and the beginning of the recovery."
-  },
-  {
-    id:"rates2022", label:"2022 inflation/rate shock", start:"2022-01-03", end:"2022-10-14",
-    description:"High inflation and aggressive central-bank tightening across equities and bonds."
-  },
-  {
-    id:"tariffs2025", label:"2025 tariff shock — EOD", start:"2025-04-02", eod:true,
-    description:"Market developments since the U.S. reciprocal-tariff announcement."
-  },
-  {
-    id:"iran2026", label:"2026 Iran/oil shock — EOD", start:"2026-02-27", eod:true,
-    description:"Market and energy-price developments since the February 28 U.S.–Israel strikes on Iran; the range begins with the preceding market close."
-  }
-];
-
 const OPT_FUTURES = {
-  "MGC=F": {multiplier:10, unit:"troy oz"},
-  "SIL=F": {multiplier:1000, unit:"troy oz"},
-  "CL=F":  {multiplier:1000, unit:"barrels"},
-  "ZC=F":  {multiplier:5000, unit:"bushels"},
-  "ZS=F":  {multiplier:5000, unit:"bushels"},
-  "KE=F":  {multiplier:5000, unit:"bushels"},
-  "NG=F":  {multiplier:10000, unit:"MMBtu"},
-  "HG=F":  {multiplier:25000, unit:"lb"}
+  // IBKR Canada resident / US futures overnight initial margin, USD,
+  // retrieved September 20, 2026. Long and short requirements can differ.
+  "MGC=F": {multiplier:10, unit:"troy oz", marginLong:4145.34, marginShort:4205.34},
+  "SIL=F": {multiplier:1000, unit:"troy oz", marginLong:13677.78, marginShort:12877.78},
+  "CL=F":  {multiplier:1000, unit:"barrels", marginLong:19459.21, marginShort:19519.21},
+  "ZC=F":  {multiplier:5000, unit:"bushels", marginLong:2079.61, marginShort:2279.61},
+  "ZS=F":  {multiplier:5000, unit:"bushels", marginLong:4717.76, marginShort:5667.76},
+  "KE=F":  {multiplier:5000, unit:"bushels", marginLong:4223.88, marginShort:4961.38},
+  "NG=F":  {multiplier:10000, unit:"MMBtu", marginLong:6554.71, marginShort:6284.71},
+  "HG=F":  {multiplier:25000, unit:"lb", marginLong:25180.625, marginShort:24780.625},
+  "LE=F":  {multiplier:40000, unit:"lb", marginLong:6462.70, marginShort:6442.70},
+  "GF=F":  {multiplier:50000, unit:"lb", marginLong:13313.42, marginShort:13600.92},
+  "KC=F":  {multiplier:37500, unit:"lb", marginLong:18020.71, marginShort:18020.71},
+  "CC=F":  {multiplier:10, unit:"metric tonnes", marginLong:12288.79, marginShort:12288.79},
+  "CT=F":  {multiplier:50000, unit:"lb", marginLong:3775.63, marginShort:3775.63},
+  "SB=F":  {multiplier:112000, unit:"lb", marginLong:2124.86, marginShort:2124.86},
+  "OJ=F":  {multiplier:15000, unit:"lb", marginLong:7576.29, marginShort:7576.29},
+  "LBS=F": {multiplier:27500, unit:"board ft", marginLong:2570.82, marginShort:2777.07}
 };
 
 function futureSpec(asset) {
@@ -519,7 +457,6 @@ let optState = {
   assets: [],
   corr: [],
   vol: [],
-  history: {},
   ewma: {},
   dividends: {},
   prices: {},
@@ -537,8 +474,7 @@ let optState = {
   maxReturn: null,
   loadedPortfolio: null,
   inspected: null,
-  roundedContracts: {},
-  stressResult: null
+  roundedContracts: {}
 };
 let holdingsRefreshTimer = null;
 
@@ -855,7 +791,7 @@ function shareAllocation(sim) {
           : (Number.isFinite(localPrice) && Number.isFinite(fxToUsd) ? localPrice * fxToUsd : NaN));
 
     const loadedQuantity = Number(sim.loadedQuantities && sim.loadedQuantities[asset]);
-    const hasLoadedQuantity = Number.isFinite(loadedQuantity) && loadedQuantity >= 0;
+    const hasLoadedQuantity = Number.isFinite(loadedQuantity);
     const targetValue = amount * sim.weights[i];
 
     if (isFuture) {
@@ -869,17 +805,29 @@ function shareAllocation(sim) {
       const overrideKey = `${sim.id}|${asset}`;
       const override = Number(optState.roundedContracts[overrideKey]);
       const roundedContracts = hasLoadedQuantity
-        ? Math.max(0, Math.trunc(loadedQuantity))
+        ? loadedQuantity
         : (Number.isFinite(override)
             ? Math.max(0, Math.trunc(override))
             : (Number.isFinite(equivalentContracts) ? Math.max(0, Math.round(equivalentContracts)) : 0));
 
       const actualValue = roundedContracts * (Number.isFinite(contractNotional) ? contractNotional : 0);
+      const agreedPrice = Number(sim.futuresAgreedPrices && sim.futuresAgreedPrices[asset]);
+      const currentValue = Number.isFinite(agreedPrice) && agreedPrice > 0 && Number.isFinite(localPrice)
+        ? (localPrice - agreedPrice) * roundedContracts * spec.multiplier
+        : NaN;
+      const underlyingUnits = roundedContracts * spec.multiplier;
+      const defaultMarginPerContract = roundedContracts < 0 ? spec.marginShort : spec.marginLong;
+      const defaultInitialMargin = Math.abs(roundedContracts) * defaultMarginPerContract;
+      const savedInitialMargin = Number(sim.futuresInitialMargins && sim.futuresInitialMargins[asset]);
+      const initialMargin = Number.isFinite(savedInitialMargin) && savedInitialMargin >= 0
+        ? savedInitialMargin
+        : defaultInitialMargin;
 
       return {
         asset,isFuture,spec,localPrice,currency,fxToUsd,fxDisplay,
         fxDate:fxInfo.date,fxSource:fxInfo.source,usdPrice,targetValue,
-        shares:null,equivalentContracts,roundedContracts,contractNotional,actualValue
+        shares:null,equivalentContracts,roundedContracts,underlyingUnits,agreedPrice,contractNotional,
+        actualValue,currentValue,initialMargin,defaultMarginPerContract
       };
     }
 
@@ -891,12 +839,15 @@ function shareAllocation(sim) {
     return {
       asset,isFuture,spec:null,localPrice,currency,fxToUsd,fxDisplay,
       fxDate:fxInfo.date,fxSource:fxInfo.source,usdPrice,targetValue,
-      shares,equivalentContracts:null,roundedContracts:null,contractNotional:null,actualValue
+      shares,equivalentContracts:null,roundedContracts:null,underlyingUnits:null,agreedPrice:null,
+      contractNotional:null,actualValue,currentValue:actualValue,initialMargin:0,defaultMarginPerContract:0
     };
   });
 
   const invested = rows.reduce((sum,row) => sum + row.actualValue,0);
-  return {rows,invested,cash:amount-invested};
+  const currentValue = rows.reduce((sum,row) => sum + (Number.isFinite(row.currentValue) ? row.currentValue : 0),0);
+  const initialMargin = rows.reduce((sum,row) => sum + (Number.isFinite(row.initialMargin) ? row.initialMargin : 0),0);
+  return {rows,invested,currentValue,initialMargin,cash:amount-invested};
 }
 
 async function loadCanonicalRiskFree(asOf, fallback) {
@@ -952,13 +903,17 @@ function randomWeights(n, rng, maxWeight) {
 
 function portfolioMetrics(weights, id) {
   const n = optState.assets.length;
+  const equityWeightTotal = weights.reduce((sum, weight, i) => sum + (futureSpec(optState.assets[i]) ? 0 : Number(weight) || 0), 0);
+  const riskWeights = weights.map((weight, i) =>
+    futureSpec(optState.assets[i]) || !(equityWeightTotal > 0) ? 0 : (Number(weight) || 0) / equityWeightTotal
+  );
   let priceReturn = 0;
   let dividendYield = 0;
 
   for (let i=0; i<n; i++) {
     const asset = optState.assets[i];
-    priceReturn += weights[i] * Number(optState.ewma[asset] || 0);
-    dividendYield += weights[i] * Number(optState.dividends[asset] || 0);
+    priceReturn += riskWeights[i] * Number(optState.ewma[asset] || 0);
+    dividendYield += riskWeights[i] * Number(optState.dividends[asset] || 0);
   }
 
   let variance = 0;
@@ -967,11 +922,11 @@ function portfolioMetrics(weights, id) {
     let rowCovWeighted = 0;
     for (let j=0; j<n; j++) {
       const cov = optState.vol[i] * optState.vol[j] * optState.corr[i][j];
-      const term = weights[i] * weights[j] * cov;
+      const term = riskWeights[i] * riskWeights[j] * cov;
       variance += term;
-      rowCovWeighted += weights[j] * cov;
+      rowCovWeighted += riskWeights[j] * cov;
     }
-    varianceContributions[i] = weights[i] * rowCovWeighted;
+    varianceContributions[i] = riskWeights[i] * rowCovWeighted;
   }
 
   const volatility = variance >= -1e-12 ? Math.sqrt(Math.max(0,variance)) : NaN;
@@ -983,6 +938,7 @@ function portfolioMetrics(weights, id) {
   return {
     id,
     weights: weights.slice(),
+    riskWeights,
     priceReturn,
     dividendYield,
     totalReturn,
@@ -1008,7 +964,8 @@ function buildLoadedPortfolio(source) {
   const saved = readSavedPortfolios()[source.name];
   const quantities = saved && saved.shares && typeof saved.shares === "object" ? saved.shares : {};
   const values = optState.assets.map(asset => {
-    const quantity = Math.max(0, Number(quantities[asset]) || 0);
+    const rawQuantity = Number(quantities[asset]) || 0;
+    const quantity = futureSpec(asset) ? rawQuantity : Math.max(0, rawQuantity);
     const usdPrice = Number(optState.usdPrices[asset]);
     const localPrice = Number(optState.prices[asset]);
     const price = Number.isFinite(usdPrice) && usdPrice > 0 ? usdPrice : localPrice;
@@ -1020,14 +977,21 @@ function buildLoadedPortfolio(source) {
   const sim = portfolioMetrics(values.map(value => value/total), "loaded");
   sim.label = source.name;
   sim.sourceType = "saved";
-  sim.loadedQuantities = Object.fromEntries(optState.assets.map(asset => [asset,Math.max(0,Number(quantities[asset]) || 0)]));
+  sim.loadedQuantities = Object.fromEntries(optState.assets.map(asset => [asset,
+    futureSpec(asset) ? (Number(quantities[asset]) || 0) : Math.max(0,Number(quantities[asset]) || 0)
+  ]));
+  sim.futuresAgreedPrices = { ...(saved.futuresAgreedPrices || {}) };
+  sim.futuresInitialMargins = { ...(saved.futuresInitialMargins || {}) };
+  sim.options = Array.isArray(saved.options) ? saved.options.map(option => ({ ...option, multiplier:100 })) : [];
+  sim.bookValue = Math.max(0, Number(saved.bookValue) || 0);
   sim.investmentAmount = total;
   return sim;
 }
 
 function portfolioFromQuantities(quantities, label="Current holdings") {
   const values = optState.assets.map(asset => {
-    const quantity = Math.max(0, Number(quantities?.[asset]) || 0);
+    const rawQuantity = Number(quantities?.[asset]) || 0;
+    const quantity = futureSpec(asset) ? rawQuantity : Math.max(0, rawQuantity);
     const usdPrice = Number(optState.usdPrices[asset]);
     const localPrice = Number(optState.prices[asset]);
     const price = Number.isFinite(usdPrice) && usdPrice > 0 ? usdPrice : localPrice;
@@ -1039,19 +1003,29 @@ function portfolioFromQuantities(quantities, label="Current holdings") {
   const sim = portfolioMetrics(values.map(value => value/total), "loaded");
   sim.label = label;
   sim.sourceType = "holdings";
-  sim.loadedQuantities = Object.fromEntries(optState.assets.map(asset => [asset,Math.max(0,Number(quantities?.[asset]) || 0)]));
+  sim.loadedQuantities = Object.fromEntries(optState.assets.map(asset => [asset,
+    futureSpec(asset) ? (Number(quantities?.[asset]) || 0) : Math.max(0,Number(quantities?.[asset]) || 0)
+  ]));
   sim.investmentAmount = total;
   return sim;
 }
 
 function scheduleHoldingsRefresh(delay=350) {
   clearTimeout(holdingsRefreshTimer);
-  holdingsRefreshTimer = setTimeout(() => runOptimization(true,true), delay);
+  holdingsRefreshTimer = setTimeout(() => runOptimization(true), delay);
 }
 
 function saveCurrentPortfolio() {
   const sim = optState.inspected;
   if (!sim || !optState.assets.length) return;
+  const invalidOption = (Array.isArray(sim.options) ? sim.options : []).find(option =>
+    !option.underlying || !option.tradeDate || !option.expiry || option.expiry < option.tradeDate ||
+    !(Number(option.strike) > 0) || Math.trunc(Number(option.contracts) || 0) === 0
+  );
+  if (invalidOption) {
+    setStatus("Complete every option's dates, strike and non-zero contracts before saving.");
+    return;
+  }
   const allocation = shareAllocation(sim);
   const suggested = sim.sourceType === "saved" ? sim.label : "";
   const name = window.prompt("Portfolio name", suggested || "My Portfolio");
@@ -1062,6 +1036,22 @@ function saveCurrentPortfolio() {
   portfolios[cleanName] = {
     securities: allocation.rows.map(row => row.asset),
     shares: Object.fromEntries(allocation.rows.map(row => [row.asset,row.isFuture ? row.roundedContracts : row.shares])),
+    futuresAgreedPrices: Object.fromEntries(allocation.rows
+      .filter(row => row.isFuture && Number.isFinite(row.agreedPrice) && row.agreedPrice > 0)
+      .map(row => [row.asset,row.agreedPrice])),
+    futuresInitialMargins: Object.fromEntries(allocation.rows
+      .filter(row => row.isFuture && Number.isFinite(row.initialMargin) && row.initialMargin >= 0)
+      .map(row => [row.asset,row.initialMargin])),
+    options: Array.isArray(sim.options) ? sim.options.map(option => ({
+      underlying: String(option.underlying || "").trim().toUpperCase(),
+      tradeDate: String(option.tradeDate || ""),
+      expiry: String(option.expiry || ""),
+      strike: Number(option.strike) || 0,
+      optionType: option.optionType === "put" ? "put" : "call",
+      contracts: Math.trunc(Number(option.contracts) || 0),
+      multiplier:100
+    })) : [],
+    bookValue: Math.max(0, Number(sim.bookValue) || 0),
     investmentAmount: allocation.invested,
     savedAt: new Date().toISOString()
   };
@@ -1072,23 +1062,33 @@ function saveCurrentPortfolio() {
   sim.label = cleanName;
   sim.sourceType = "saved";
   setStatus(`Saved portfolio: ${cleanName}.`);
-  inspectSimulation("loaded",true);
+  inspectSimulation("loaded");
 }
 
 function runSimulations(count, seed, maxWeightPct) {
   const rng = mulberry32(seed);
   const n = optState.assets.length;
+  const equityIndices = optState.assets.map((asset,i) => futureSpec(asset) ? -1 : i).filter(i => i >= 0);
+  const equityCount = equityIndices.length;
   const cap = maxWeightPct / 100;
   const simulations = [];
 
+  if (!equityCount) return {simulations, equalWeight:null};
+  const expandEquityWeights = equityWeights => {
+    const result = Array(n).fill(0);
+    equityIndices.forEach((assetIndex,i) => result[assetIndex] = equityWeights[i]);
+    return result;
+  };
+
   // Simulation 0 is deliberately equal-weight for a stable checking reference.
-  const equalWeights = Array(n).fill(1/n);
+  const equalWeights = expandEquityWeights(Array(equityCount).fill(1/equityCount));
   const equalWeight = portfolioMetrics(equalWeights, 0);
   simulations.push(equalWeight);
 
   for (let id=1; id<=count; id++) {
-    const weights = randomWeights(n, rng, cap);
-    if (!weights) continue;
+    const equityWeights = randomWeights(equityCount, rng, cap);
+    if (!equityWeights) continue;
+    const weights = expandEquityWeights(equityWeights);
     simulations.push(portfolioMetrics(weights, id));
   }
   return {simulations, equalWeight};
@@ -1224,7 +1224,72 @@ function renderChart() {
   });
 }
 
-function inspectSimulation(id, preserveVar=false, scrollToHoldings=true) {
+function renderOptimizationOptions(sim) {
+  const select = document.getElementById("optOptionUnderlying");
+  const body = document.getElementById("optOptionsBody");
+  const addButton = document.getElementById("optOptionAdd");
+  if (!select || !body || !addButton) return;
+  if (!Array.isArray(sim.options)) sim.options = [];
+
+  const prior = select.value;
+  const equities = optState.assets.filter(asset => !futureSpec(asset));
+  select.innerHTML = equities.length
+    ? equities.map(asset => `<option value="${escapeHtml(asset)}">${escapeHtml(asset)}</option>`).join("")
+    : '<option value="">Select an equity holding</option>';
+  if (equities.includes(prior)) select.value = prior;
+
+  body.innerHTML = sim.options.length ? sim.options.map((option,index) => `
+    <tr data-option-index="${index}">
+      <td>${escapeHtml(option.underlying)}</td>
+      <td><input class="opt-option-field" data-field="tradeDate" type="date" value="${escapeHtml(option.tradeDate || "")}"></td>
+      <td><input class="opt-option-field" data-field="expiry" type="date" value="${escapeHtml(option.expiry || "")}"></td>
+      <td><input class="opt-option-field" data-field="strike" type="number" min="0" step="any" value="${Number(option.strike) || ""}"></td>
+      <td><select class="opt-option-field" data-field="optionType"><option value="call" ${option.optionType === "call" ? "selected" : ""}>Call</option><option value="put" ${option.optionType === "put" ? "selected" : ""}>Put</option></select></td>
+      <td><input class="opt-option-field" data-field="contracts" type="number" step="1" value="${Math.trunc(Number(option.contracts) || 0)}"></td>
+      <td>100</td>
+      <td><button type="button" class="opt-option-remove" data-index="${index}">Remove</button></td>
+    </tr>`).join("") : '<tr><td colspan="8">No equity options added.</td></tr>';
+
+  body.querySelectorAll(".opt-option-field").forEach(input => {
+    input.onchange = () => {
+      const index = Number(input.closest("tr")?.dataset.optionIndex);
+      const option = sim.options[index];
+      if (!option) return;
+      const field = input.dataset.field;
+      option[field] = field === "strike" || field === "contracts" ? Number(input.value) || 0 : input.value;
+      renderOptimizationOptions(sim);
+    };
+  });
+  body.querySelectorAll(".opt-option-remove").forEach(button => {
+    button.onclick = () => {
+      sim.options.splice(Number(button.dataset.index),1);
+      inspectSimulation(sim.id,false);
+    };
+  });
+
+  addButton.onclick = () => {
+    const underlying = String(select.value || "").trim().toUpperCase();
+    const tradeDate = document.getElementById("optOptionTradeDate")?.value || "";
+    const expiry = document.getElementById("optOptionExpiry")?.value || "";
+    const strike = Number(document.getElementById("optOptionStrike")?.value);
+    const optionType = document.getElementById("optOptionType")?.value === "put" ? "put" : "call";
+    const contracts = Math.trunc(Number(document.getElementById("optOptionContracts")?.value) || 0);
+    if (!underlying || !tradeDate || !expiry || !(strike > 0) || contracts === 0) {
+      setStatus("Complete the option underlying, dates, strike and non-zero contracts.");
+      return;
+    }
+    if (expiry < tradeDate) {
+      setStatus("Option expiry cannot be before its trade date.");
+      return;
+    }
+    sim.options.push({underlying,tradeDate,expiry,strike,optionType,contracts,multiplier:100});
+    if (sim.id === "loaded") optState.loadedPortfolio = sim;
+    setStatus(`Added ${underlying} ${optionType}. Save the portfolio to retain it.`);
+    inspectSimulation(sim.id,false);
+  };
+}
+
+function inspectSimulation(id, scrollToHoldings=true) {
   const sim = id === "loaded"
     ? optState.loadedPortfolio
     : optState.simulations.find(x => x.id === Number(id));
@@ -1233,24 +1298,21 @@ function inspectSimulation(id, preserveVar=false, scrollToHoldings=true) {
     return;
   }
   optState.inspected = sim;
-  if (!preserveVar) {
-    optState.varResult = null;
-    document.getElementById("optVarSummary").innerHTML = "";
-    document.getElementById("optVarChart").innerHTML = "";
-    document.getElementById("downloadVarCsv").disabled = true;
-  }
   document.getElementById("simulationInspector").hidden = false;
   if (sim.id !== "loaded") document.getElementById("inspectSimulationNumber").value = sim.id;
   document.getElementById("downloadSimulationCsv").disabled = false;
   document.getElementById("savePortfolio").disabled = false;
+  const hasExcludedDerivatives = optState.assets.some((asset,i) => futureSpec(asset) && Math.abs(Number(sim.weights[i]) || 0) > 0) ||
+    (Array.isArray(sim.options) && sim.options.length > 0);
+  const riskPrefix = hasExcludedDerivatives ? "Equity-only " : "";
 
   document.getElementById("inspectSummary").innerHTML = `
     <span><strong>${sim.id === "loaded" ? "Loaded portfolio" : "Simulation"}:</strong> ${sim.id === "loaded" ? escapeHtml(sim.label) : `#${sim.id}`}</span>
-    <span><strong>Investment:</strong> ${fmtMoney(sim.investmentAmount ?? optState.investmentAmount,0)}</span>
+    <span><strong>${sim.sourceType === "saved" ? "Futures exposure plus equity value" : "Investment"}:</strong> ${fmtMoney(sim.investmentAmount ?? optState.investmentAmount,0)}</span>
     <span><strong>Total Return:</strong> ${fmtPct(sim.totalReturn,4)}</span>
-    <span><strong>Volatility:</strong> ${fmtPct(sim.volatility,4)}</span>
+    <span><strong>${riskPrefix}Volatility:</strong> ${fmtPct(sim.volatility,4)}</span>
     <span><strong>Risk-Free:</strong> ${fmtPct(optState.riskFree,4)}</span>
-    <span><strong>Sharpe:</strong> ${fmtNum(sim.sharpe,6)}</span>
+    <span><strong>${riskPrefix}Sharpe:</strong> ${fmtNum(sim.sharpe,6)}</span>
   `;
 
   const allocation = shareAllocation(sim);
@@ -1267,22 +1329,22 @@ function inspectSimulation(id, preserveVar=false, scrollToHoldings=true) {
       <td title="${escapeHtml(a.fxSource)} ${escapeHtml(a.fxDate)}">${Number.isFinite(a.fxDisplay) ? a.fxDisplay.toFixed(4) : "N/A"}</td>
       <td>${fmtMoney(a.usdPrice)}</td>
       <td>${fmtMoney(a.targetValue)}</td>
-      <td>${a.isFuture ? "—" : `<input class="opt-share-input" type="number" min="0" step="1" data-asset="${escapeHtml(asset)}" value="${a.shares}">`}</td>
+      <td>${a.isFuture
+        ? `<input class="opt-futures-units-input" type="number" step="${a.spec.multiplier}" data-asset="${escapeHtml(asset)}" value="${a.underlyingUnits}"><div class="opt-unit-note">${escapeHtml(a.spec.unit)}</div>`
+        : `<input class="opt-share-input" type="number" min="0" step="1" data-asset="${escapeHtml(asset)}" value="${a.shares}">`}</td>
+      <td>${a.isFuture && Number.isFinite(a.agreedPrice) && a.agreedPrice > 0 ? a.agreedPrice.toLocaleString(undefined,{maximumFractionDigits:5}) : "—"}</td>
       <td title="${a.isFuture ? `Contract notional ${fmtMoney(a.contractNotional)} (${a.spec.multiplier.toLocaleString()} ${a.spec.unit})` : ""}">
-        ${a.isFuture && Number.isFinite(a.equivalentContracts) ? a.equivalentContracts.toFixed(4) : "—"}
+        ${a.isFuture && Number.isFinite(a.roundedContracts) ? a.roundedContracts.toFixed(4) : "—"}
       </td>
-      <td>
-        ${a.isFuture
-          ? `<input class="opt-contract-input" type="number" min="0" step="1"
-              data-sim-id="${sim.id}" data-asset="${escapeHtml(asset)}"
-              value="${a.roundedContracts}">`
-          : "—"}
-      </td>
+      <td>${a.isFuture
+        ? `<input class="opt-margin-input" type="number" min="0" step="0.01" data-asset="${escapeHtml(asset)}" value="${Number(a.initialMargin).toFixed(2)}" title="IBKR default ${fmtMoney(a.defaultMarginPerContract)} per contract; editable">`
+        : "—"}</td>
       <td>${fmtMoney(a.actualValue)}</td>
+      <td>${a.isFuture ? (Number.isFinite(a.currentValue) ? fmtMoney(a.currentValue) : "Enter agreed price in Portfolio Analytics") : fmtMoney(a.currentValue)}</td>
       <td>${fmtPct(er,6)}</td>
       <td>${fmtPct(dy,6)}</td>
-      <td>${fmtPct(w*er,6)}</td>
-      <td>${fmtPct(w*dy,6)}</td>
+      <td>${fmtPct((sim.riskWeights ? sim.riskWeights[i] : w)*er,6)}</td>
+      <td>${fmtPct((sim.riskWeights ? sim.riskWeights[i] : w)*dy,6)}</td>
       <td>${fmtNum(sim.varianceContributions[i],10)}</td>
     </tr>`;
   }).join("");
@@ -1293,8 +1355,9 @@ function inspectSimulation(id, preserveVar=false, scrollToHoldings=true) {
       <td>${fmtPct(sim.weights.reduce((a,b)=>a+b,0),6)}</td>
       <td></td><td></td><td></td><td></td>
       <td>${fmtMoney(sim.investmentAmount ?? optState.investmentAmount)}</td>
-      <td></td><td></td><td></td>
+      <td></td><td></td><td></td><td>${fmtMoney(allocation.initialMargin)}</td>
       <td>${fmtMoney(allocation.invested)}</td>
+      <td>${fmtMoney(allocation.currentValue)}</td>
       <td></td><td></td>
       <td>${fmtPct(sim.priceReturn,6)}</td>
       <td>${fmtPct(sim.dividendYield,6)}</td>
@@ -1302,9 +1365,9 @@ function inspectSimulation(id, preserveVar=false, scrollToHoldings=true) {
     </tr>
     <tr>
       <td>Cash / (over-allocation)</td>
-      <td colspan="9"></td>
+      <td colspan="10"></td>
       <td>${fmtMoney(allocation.cash)}</td>
-      <td colspan="5"></td>
+      <td colspan="6"></td>
     </tr>`;
 
   document.querySelectorAll(".opt-contract-input").forEach(input => {
@@ -1314,6 +1377,27 @@ function inspectSimulation(id, preserveVar=false, scrollToHoldings=true) {
       const value = Math.max(0, Math.trunc(Number(event.target.value) || 0));
       optState.roundedContracts[`${simId}|${asset}`] = value;
       inspectSimulation(simId);
+    });
+  });
+
+  document.querySelectorAll(".opt-futures-units-input").forEach(input => {
+    input.addEventListener("change", event => {
+      const asset = String(event.target.dataset.asset || "").toUpperCase();
+      const currentAllocation = shareAllocation(optState.inspected);
+      const quantities = Object.fromEntries(currentAllocation.rows.map(row => [
+        row.asset,
+        row.asset === asset ? (Number(event.target.value) || 0) / row.spec.multiplier : (row.isFuture ? row.roundedContracts : row.shares)
+      ]));
+      const updated = portfolioFromQuantities(quantities, optState.inspected.label || "Current holdings");
+      if (!updated) return;
+      updated.futuresAgreedPrices = { ...(optState.inspected.futuresAgreedPrices || {}) };
+      updated.futuresInitialMargins = { ...(optState.inspected.futuresInitialMargins || {}) };
+      updated.options = Array.isArray(optState.inspected.options) ? optState.inspected.options.map(option => ({...option})) : [];
+      updated.bookValue = Number(optState.inspected.bookValue) || 0;
+      optState.loadedPortfolio = updated;
+      optState.inspected = updated;
+      inspectSimulation("loaded");
+      setStatus("Portfolio holdings updated. Futures risk continues to use signed exposure.");
     });
   });
 
@@ -1327,360 +1411,40 @@ function inspectSimulation(id, preserveVar=false, scrollToHoldings=true) {
       ]));
       const updated = portfolioFromQuantities(quantities, optState.inspected.label || "Current holdings");
       if (!updated) return;
+      updated.futuresAgreedPrices = { ...(optState.inspected.futuresAgreedPrices || {}) };
+      updated.futuresInitialMargins = { ...(optState.inspected.futuresInitialMargins || {}) };
+      updated.options = Array.isArray(optState.inspected.options) ? optState.inspected.options.map(option => ({...option})) : [];
+      updated.bookValue = Number(optState.inspected.bookValue) || 0;
       optState.loadedPortfolio = updated;
       optState.inspected = updated;
-      resetStressResult();
       inspectSimulation("loaded");
-      setStatus("Portfolio holdings updated. VaR will use the shares shown below.");
+      setStatus("Portfolio holdings updated.");
     });
   });
+
+  document.querySelectorAll(".opt-margin-input").forEach(input => {
+    input.addEventListener("change", event => {
+      const inspectedId = optState.inspected.id;
+      const asset = String(event.target.dataset.asset || "").toUpperCase();
+      const value = Math.max(0, Number(event.target.value) || 0);
+      optState.inspected.futuresInitialMargins = {
+        ...(optState.inspected.futuresInitialMargins || {}),
+        [asset]: value
+      };
+      if (optState.loadedPortfolio) {
+        optState.loadedPortfolio.futuresInitialMargins = { ...optState.inspected.futuresInitialMargins };
+      }
+      inspectSimulation(inspectedId);
+      setStatus("Initial futures margin updated. The value remains editable and is included when the portfolio is saved.");
+    });
+  });
+
+  renderOptimizationOptions(sim);
 
   document.getElementById("inspectFormula").textContent =
     `(${(sim.priceReturn*100).toFixed(6)}% + ${(sim.dividendYield*100).toFixed(6)}% − ${(optState.riskFree*100).toFixed(6)}%) ÷ ${(sim.volatility*100).toFixed(6)}% = ${sim.sharpe.toFixed(8)}`;
 
   if (scrollToHoldings) document.getElementById("simulationInspector").scrollIntoView({behavior:"smooth",block:"start"});
-}
-
-function historicalVarResults(sim) {
-  const allocation = shareAllocation(sim);
-  const byAsset = {};
-  optState.assets.forEach(asset => {
-    const rows = Array.isArray(optState.history[asset]) ? optState.history[asset] : [];
-    byAsset[asset] = new Map(rows
-      .map(row => {
-        const date = String(row && row.date || "").slice(0,10);
-        const dailyReturn = Math.expm1(Number(row && row.log_return));
-        const price = Number(row && (
-          row.usd_price ?? row.usdPrice ?? row.adjusted_close ?? row.adj_close ??
-          row["Adj Close"] ?? row.price ?? row.close ?? row.value
-        ));
-        return {date,dailyReturn,price};
-      })
-      .filter(row => row.date && Number.isFinite(row.dailyReturn) && Number.isFinite(row.price) && row.price > 0)
-      .map(row => [row.date,row]));
-  });
-
-  const dateSets = optState.assets.map(asset => new Set(byAsset[asset].keys()));
-  const dates = dateSets.length
-    ? [...dateSets[0]].filter(date => dateSets.every(set => set.has(date))).sort()
-    : [];
-  const values = dates.map(date => {
-    let previousMtm = 0;
-    let currentMtm = 0;
-    allocation.rows.forEach(row => {
-      const observation = byAsset[row.asset].get(date);
-      const currentPrice = Number(row.usdPrice);
-      const units = Number.isFinite(currentPrice) && currentPrice > 0 ? row.actualValue/currentPrice : NaN;
-      if (!Number.isFinite(units)) {
-        previousMtm = NaN;
-        currentMtm = NaN;
-        return;
-      }
-      currentMtm += units * observation.price;
-      previousMtm += units * observation.price/(1+observation.dailyReturn);
-    });
-    const pnl = currentMtm-previousMtm;
-    const changePct = previousMtm !== 0 ? pnl/previousMtm : NaN;
-    return {date,previousMtm,currentMtm,pnl,changePct};
-  }).filter(row => Number.isFinite(row.previousMtm) && Number.isFinite(row.currentMtm) && Number.isFinite(row.pnl));
-
-  if (!values.length) return {values:[],varPnl:NaN,esPnl:NaN,tailCount:0,allocation};
-  const sorted = values.map(row => row.pnl).sort((a,b) => a-b);
-  const tailCount = Math.max(1, Math.ceil(sorted.length * .01));
-  const varPnl = sorted[tailCount-1];
-  const esPnl = sorted.slice(0,tailCount).reduce((sum,value) => sum+value,0) / tailCount;
-  return {values,varPnl,esPnl,tailCount,allocation};
-}
-
-function renderHistoricalVar(sim) {
-  const panel = document.getElementById("optVarPanel");
-  const host = document.getElementById("optVarChart");
-  const result = historicalVarResults(sim);
-  optState.varResult = result;
-  panel.hidden = false;
-  document.getElementById("downloadVarCsv").disabled = !result.values.length;
-
-  if (!result.values.length) {
-    document.getElementById("optVarSummary").innerHTML = "<span>No common daily return history was available for this portfolio.</span>";
-    host.innerHTML = "";
-    return;
-  }
-
-  const first = result.values[0].date;
-  const last = result.values[result.values.length-1].date;
-  document.getElementById("optVarSummary").innerHTML = `
-    <span><strong>${sim.id === "loaded" ? "Loaded portfolio" : "Simulation"}:</strong> ${sim.id === "loaded" ? `<button id="viewVarPortfolio" class="var-portfolio-button" type="button">${escapeHtml(sim.label)}</button>` : `#${sim.id}`}</span>
-    <span><strong>Period:</strong> ${escapeHtml(first)} to ${escapeHtml(last)}</span>
-    <span><strong>Observations:</strong> ${result.values.length}</span>
-    <span><strong>99% HVaR:</strong> ${fmtMoney(result.varPnl)}</span>
-    <span><strong>Expected Shortfall:</strong> ${fmtMoney(result.esPnl)}</span>
-    <span><strong>Tail observations:</strong> ${result.tailCount}</span>`;
-  const viewButton = document.getElementById("viewVarPortfolio");
-  if (viewButton) viewButton.addEventListener("click", () => inspectSimulation("loaded",true));
-
-  const width=1000, height=350, margin={left:82,right:24,top:18,bottom:52};
-  const innerW=width-margin.left-margin.right, innerH=height-margin.top-margin.bottom;
-  const allY=result.values.map(row=>row.pnl).concat([0,result.varPnl,result.esPnl]);
-  let minY=Math.min(...allY), maxY=Math.max(...allY);
-  const pad=(maxY-minY)*.08 || 1; minY-=pad; maxY+=pad;
-  const x=i=>margin.left+(i/Math.max(1,result.values.length-1))*innerW;
-  const y=v=>margin.top+(maxY-v)/(maxY-minY)*innerH;
-  const grid=Array.from({length:5},(_,i)=>{
-    const value=minY+(maxY-minY)*i/4, yy=y(value);
-    return `<line class="opt-grid" x1="${margin.left}" y1="${yy}" x2="${width-margin.right}" y2="${yy}"></line><text class="opt-axis-label" x="${margin.left-8}" y="${yy+4}" text-anchor="end">${escapeHtml(fmtMoney(value,0))}</text>`;
-  }).join("");
-  const tickIndexes=[0,Math.floor((result.values.length-1)/2),result.values.length-1];
-  const ticks=tickIndexes.map((index,i)=>`<text class="opt-axis-label" x="${x(index)}" y="${height-18}" text-anchor="${i===0?'start':i===2?'end':'middle'}">${escapeHtml(result.values[index].date)}</text>`).join("");
-  const path=result.values.map((row,i)=>`${i?'L':'M'}${x(i).toFixed(2)},${y(row.pnl).toFixed(2)}`).join(" ");
-  const hoverPoints=result.values.map((row,i)=>{
-    const priorDate=row.previousDate || (i ? result.values[i-1].date : "Previous trading day");
-    const tooltip=`Prior: ${priorDate} | ${fmtMoney(row.previousMtm)}\nCurrent: ${row.date} | ${fmtMoney(row.currentMtm)}\nChange: ${fmtMoney(row.pnl)} | ${fmtPct(row.changePct)}`;
-    return `<circle class="var-hover-point" cx="${x(i).toFixed(2)}" cy="${y(row.pnl).toFixed(2)}" r="8"><title>${escapeHtml(tooltip)}</title></circle>`;
-  }).join("");
-  const breaches=result.values.map((row,i)=>row.pnl<=result.varPnl
-    ? `<circle class="var-breach" cx="${x(i).toFixed(2)}" cy="${y(row.pnl).toFixed(2)}" r="4"><title>${escapeHtml(row.date)} | ${escapeHtml(fmtMoney(row.pnl))} | ${escapeHtml(fmtPct(row.changePct))}</title></circle>` : "").join("");
-  host.innerHTML=`<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Chronological portfolio mark-to-market changes with 99 percent VaR and Expected Shortfall">
-    ${grid}<line class="opt-axis" x1="${margin.left}" y1="${margin.top}" x2="${margin.left}" y2="${height-margin.bottom}"></line>
-    <line class="opt-axis" x1="${margin.left}" y1="${height-margin.bottom}" x2="${width-margin.right}" y2="${height-margin.bottom}"></line>
-    <line class="var-zero" x1="${margin.left}" y1="${y(0)}" x2="${width-margin.right}" y2="${y(0)}"></line>
-    <line class="var-threshold" x1="${margin.left}" y1="${y(result.varPnl)}" x2="${width-margin.right}" y2="${y(result.varPnl)}"><title>99% HVaR ${escapeHtml(fmtMoney(result.varPnl))}</title></line>
-    <line class="var-es" x1="${margin.left}" y1="${y(result.esPnl)}" x2="${width-margin.right}" y2="${y(result.esPnl)}"><title>Expected Shortfall ${escapeHtml(fmtMoney(result.esPnl))}</title></line>
-    <path class="var-series" d="${path}"></path>${breaches}${hoverPoints}${ticks}
-    <text class="opt-axis-label" transform="translate(18 ${margin.top+innerH/2}) rotate(-90)" text-anchor="middle">Daily MTM change (USD)</text>
-  </svg>`;
-}
-
-function stressToday() {
-  return new Date().toISOString().slice(0,10);
-}
-
-function selectedStressScenario() {
-  const id = document.getElementById("stressScenario").value;
-  const scenario = OPT_STRESS_SCENARIOS.find(item => item.id === id);
-  if (!scenario) return null;
-  return {...scenario,end:scenario.eod ? stressToday() : scenario.end};
-}
-
-function updateStressScenarioNote() {
-  const scenario = selectedStressScenario();
-  const note=document.getElementById("stressScenarioNote");
-  document.getElementById("calculateStress").disabled=!scenario;
-  document.getElementById("stressScenarioPrompt").textContent=scenario ? "" : "Select scenario first";
-  if (!scenario) {
-    note.innerHTML=`<table class="stress-scenario-table"><thead><tr><th>Scenario</th><th>Date range</th><th>Short description</th></tr></thead><tbody>${OPT_STRESS_SCENARIOS.map(item=>{
-      const end=item.eod ? "EOD" : item.end;
-      return `<tr><td><strong>${escapeHtml(item.label)}</strong></td><td>${escapeHtml(item.start)} to ${escapeHtml(end)}</td><td>${escapeHtml(item.description)}</td></tr>`;
-    }).join("")}</tbody></table>`;
-    return;
-  }
-  const endLabel=scenario.eod ? "latest completed EOD" : scenario.end;
-  note.innerHTML=`<strong>${escapeHtml(scenario.label)}</strong><br><strong>${escapeHtml(scenario.start)} to ${escapeHtml(endLabel)}</strong> — ${escapeHtml(scenario.description)}`;
-}
-
-function resetStressResult() {
-  optState.stressResult = null;
-  document.getElementById("stressSummary").hidden = true;
-  document.getElementById("stressSummary").innerHTML = "";
-  document.getElementById("stressVarChart").innerHTML = "";
-  document.getElementById("stressExcluded").hidden = true;
-  document.getElementById("stressExcluded").innerHTML = "";
-  document.getElementById("downloadStressCsv").disabled = true;
-  document.getElementById("stressStatus").textContent = "";
-}
-
-function stressVarResults(sim, data, scenario) {
-  const allocation = shareAllocation(sim);
-  const available = new Set(Array.isArray(data.assets) ? data.assets : []);
-  const allocationRows = allocation.rows.filter(row => available.has(row.asset));
-  const dates = Array.isArray(data.dates) ? data.dates : [];
-  const mtmValues = dates.map((date,index) => {
-    let mtm = 0;
-    for (const row of allocationRows) {
-      const price = Number(data.prices_usd?.[row.asset]?.[index]);
-      const currentPrice = Number(row.usdPrice);
-      const units = currentPrice > 0 ? row.actualValue/currentPrice : NaN;
-      if (!Number.isFinite(price) || !Number.isFinite(units)) return {date,mtm:NaN};
-      mtm += units*price;
-    }
-    return {date,mtm};
-  }).filter(row => Number.isFinite(row.mtm));
-
-  const values = mtmValues.slice(1).map((row,index) => {
-    const previousMtm = mtmValues[index].mtm;
-    const pnl = row.mtm-previousMtm;
-    return {
-      date:row.date,
-      previousDate:mtmValues[index].date,
-      previousMtm,
-      currentMtm:row.mtm,
-      pnl,
-      changePct:previousMtm !== 0 ? pnl/previousMtm : NaN
-    };
-  });
-  if (!values.length || !allocationRows.length) {
-    return {values:[],varPnl:NaN,esPnl:NaN,tailCount:0,allocationRows,scenario,data};
-  }
-  const sorted = values.map(row => row.pnl).sort((a,b) => a-b);
-  const tailCount = Math.max(1,Math.ceil(sorted.length*.01));
-  const varPnl = sorted[tailCount-1];
-  const esPnl = sorted.slice(0,tailCount).reduce((sum,value) => sum+value,0)/tailCount;
-  return {values,varPnl,esPnl,tailCount,allocationRows,scenario,data};
-}
-
-function renderStressChart(result) {
-  const host = document.getElementById("stressVarChart");
-  const width=1000, height=350, margin={left:82,right:24,top:18,bottom:52};
-  const innerW=width-margin.left-margin.right, innerH=height-margin.top-margin.bottom;
-  const allY=result.values.map(row=>row.pnl).concat([0,result.varPnl,result.esPnl]);
-  let minY=Math.min(...allY), maxY=Math.max(...allY);
-  const pad=(maxY-minY)*.08 || 1; minY-=pad; maxY+=pad;
-  const x=i=>margin.left+(i/Math.max(1,result.values.length-1))*innerW;
-  const y=v=>margin.top+(maxY-v)/(maxY-minY)*innerH;
-  const grid=Array.from({length:5},(_,i)=>{
-    const value=minY+(maxY-minY)*i/4, yy=y(value);
-    return `<line class="opt-grid" x1="${margin.left}" y1="${yy}" x2="${width-margin.right}" y2="${yy}"></line><text class="opt-axis-label" x="${margin.left-8}" y="${yy+4}" text-anchor="end">${escapeHtml(fmtMoney(value,0))}</text>`;
-  }).join("");
-  const tickIndexes=[0,Math.floor((result.values.length-1)/2),result.values.length-1];
-  const ticks=tickIndexes.map((index,i)=>`<text class="opt-axis-label" x="${x(index)}" y="${height-18}" text-anchor="${i===0?'start':i===2?'end':'middle'}">${escapeHtml(result.values[index].date)}</text>`).join("");
-  const path=result.values.map((row,i)=>`${i?'L':'M'}${x(i).toFixed(2)},${y(row.pnl).toFixed(2)}`).join(" ");
-  const hoverPoints=result.values.map((row,i)=>{
-    const tooltip=`Prior: ${row.previousDate} | ${fmtMoney(row.previousMtm)}\nCurrent: ${row.date} | ${fmtMoney(row.currentMtm)}\nChange: ${fmtMoney(row.pnl)} | ${fmtPct(row.changePct)}`;
-    return `<circle class="var-hover-point" cx="${x(i).toFixed(2)}" cy="${y(row.pnl).toFixed(2)}" r="8"><title>${escapeHtml(tooltip)}</title></circle>`;
-  }).join("");
-  const breaches=result.values.map((row,i)=>row.pnl<=result.varPnl
-    ? `<circle class="var-breach" cx="${x(i).toFixed(2)}" cy="${y(row.pnl).toFixed(2)}" r="4"><title>${escapeHtml(row.date)} | ${escapeHtml(fmtMoney(row.pnl))} | ${escapeHtml(fmtPct(row.changePct))}</title></circle>` : "").join("");
-  host.innerHTML=`<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Stress-period portfolio mark-to-market changes with 99 percent VaR and Expected Shortfall">
-    ${grid}<line class="opt-axis" x1="${margin.left}" y1="${margin.top}" x2="${margin.left}" y2="${height-margin.bottom}"></line>
-    <line class="opt-axis" x1="${margin.left}" y1="${height-margin.bottom}" x2="${width-margin.right}" y2="${height-margin.bottom}"></line>
-    <line class="var-zero" x1="${margin.left}" y1="${y(0)}" x2="${width-margin.right}" y2="${y(0)}"></line>
-    <line class="var-threshold" x1="${margin.left}" y1="${y(result.varPnl)}" x2="${width-margin.right}" y2="${y(result.varPnl)}"><title>99% stress HVaR ${escapeHtml(fmtMoney(result.varPnl))}</title></line>
-    <line class="var-es" x1="${margin.left}" y1="${y(result.esPnl)}" x2="${width-margin.right}" y2="${y(result.esPnl)}"><title>Stress Expected Shortfall ${escapeHtml(fmtMoney(result.esPnl))}</title></line>
-    <path class="var-series" d="${path}"></path>${breaches}${hoverPoints}${ticks}
-    <text class="opt-axis-label" transform="translate(18 ${margin.top+innerH/2}) rotate(-90)" text-anchor="middle">Daily MTM change (USD)</text>
-  </svg>`;
-}
-
-async function calculateStressVar() {
-  let sim = optState.inspected;
-  const scenario = selectedStressScenario();
-  if (!scenario) {
-    document.getElementById("stressStatus").textContent = "Select a scenario first.";
-    return;
-  }
-  if (!sim || !optState.assets.length) {
-    document.getElementById("stressStatus").textContent = "Loading the selected portfolio for stress VaR...";
-    await runOptimization(true, true);
-    sim = optState.inspected;
-    if (!sim || !optState.assets.length) {
-      document.getElementById("stressStatus").textContent = "The selected portfolio could not be loaded for stress VaR.";
-      return;
-    }
-  }
-  const button = document.getElementById("calculateStress");
-  resetStressResult();
-  document.getElementById("stressStatus").textContent = "Loading and cleaning historical prices and FX...";
-  try {
-    const response = await fetch(OPT_STRESS_ENDPOINT,{
-      method:"POST",
-      headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({symbols:optState.assets,start_date:scenario.start,end_date:scenario.end})
-    });
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.error || response.statusText);
-    const completedScenario = {...scenario,end:data.end_date || scenario.end};
-    const result = stressVarResults(sim,data,completedScenario);
-    optState.stressResult = result;
-
-    const excludedEntries = Object.entries(data.excluded || {});
-    const excludedHost = document.getElementById("stressExcluded");
-    if (excludedEntries.length) {
-      excludedHost.hidden = false;
-      excludedHost.innerHTML = `<strong>Omitted:</strong> ${excludedEntries.map(([asset,reason]) => `${escapeHtml(asset)} (${escapeHtml(reason)})`).join("; ")}`;
-    }
-    if (!result.values.length) {
-      document.getElementById("stressStatus").textContent = "No complete stress-period history was available for this portfolio.";
-      return;
-    }
-
-    const first=result.values[0].date, last=result.values[result.values.length-1].date;
-    const summary=document.getElementById("stressSummary");
-    summary.hidden=false;
-    summary.innerHTML=`
-      <span><strong>Scenario:</strong> ${escapeHtml(scenario.label)}</span>
-      <span><strong>Period:</strong> ${escapeHtml(first)} to ${escapeHtml(last)}</span>
-      <span><strong>Securities:</strong> ${result.allocationRows.length} of ${optState.assets.length}</span>
-      <span><strong>Observations:</strong> ${result.values.length}</span>
-      <span><strong>99% HVaR:</strong> ${fmtMoney(result.varPnl)}</span>
-      <span><strong>Expected Shortfall:</strong> ${fmtMoney(result.esPnl)}</span>
-      <span><strong>Tail observations:</strong> ${result.tailCount}</span>`;
-    renderStressChart(result);
-    document.getElementById("downloadStressCsv").disabled=false;
-    document.getElementById("stressStatus").textContent =
-      `Stress VaR calculated using ${result.allocationRows.length} ${result.allocationRows.length===1?'security':'securities'}.`;
-  } catch (err) {
-    console.error(err);
-    document.getElementById("stressStatus").textContent=`Stress calculation failed: ${err.message || err}`;
-  } finally {
-    button.removeAttribute("disabled");
-  }
-}
-
-function downloadStressCsv() {
-  const result=optState.stressResult;
-  if (!result || !result.values.length) return;
-  const lines=[
-    ["Scenario",result.scenario.label],
-    ["Requested start",result.scenario.start],
-    ["Requested end",result.scenario.end],
-    ["Cleaning",result.data.cleaning || "RiskSnap calendar cleaning"],
-    [],
-    ["Date","Previous MTM USD","Current MTM USD","MTM Change / Historical P&L USD","MTM Change %","VaR breach"],
-    ...result.values.map(row=>[row.date,row.previousMtm.toFixed(2),row.currentMtm.toFixed(2),row.pnl.toFixed(2),(row.changePct*100).toFixed(4),row.pnl<=result.varPnl?"Yes":"No"]),
-    [],["99% HVaR",result.varPnl],["Expected Shortfall",result.esPnl],["Tail observations",result.tailCount],
-    [],["Holdings used in MTM calculation"],
-    ["Security","Quantity","Quantity type","Currency","Current position value USD"],
-    ...result.allocationRows.map(row=>[
-      row.asset,
-      row.isFuture ? row.roundedContracts : row.shares,
-      row.isFuture ? "Contracts" : "Shares",
-      result.data.currencies?.[row.asset] || "USD",
-      row.actualValue.toFixed(2)
-    ]),
-    [],["Omitted securities"],
-    ["Security","Reason"],
-    ...Object.entries(result.data.excluded || {})
-  ];
-  const blob=new Blob([lines.map(row=>row.map(csvCell).join(",")).join("\n")],{type:"text/csv;charset=utf-8"});
-  const url=URL.createObjectURL(blob), a=document.createElement("a");
-  a.href=url; a.download=`portfolio_stress_${result.scenario.id}_${result.scenario.end}.csv`;
-  document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
-}
-
-function downloadVarCsv() {
-  const result=optState.varResult;
-  if (!result || !result.values.length) return;
-  const lines=[
-    ["Date","Previous MTM USD","Current MTM USD","MTM Change / Historical P&L USD","MTM Change %","VaR breach"],
-    ...result.values.map(row=>[
-      row.date,row.previousMtm.toFixed(2),row.currentMtm.toFixed(2),row.pnl.toFixed(2),(row.changePct*100).toFixed(4),
-      row.pnl<=result.varPnl?"Yes":"No"
-    ]),
-    [],["99% HVaR",result.varPnl],["Expected Shortfall",result.esPnl],["Tail observations",result.tailCount],
-    [],["Holdings used in MTM calculation"],
-    ["Security","Quantity","Quantity type","Local price","USD price","Current position value USD"],
-    ...result.allocation.rows.map(row=>[
-      row.asset,
-      row.isFuture ? row.roundedContracts : row.shares,
-      row.isFuture ? "Contracts" : "Shares",
-      Number.isFinite(row.localPrice) ? row.localPrice : "",
-      Number.isFinite(row.usdPrice) ? row.usdPrice : "",
-      row.actualValue.toFixed(2)
-    ])
-  ];
-  const blob=new Blob([lines.map(row=>row.map(csvCell).join(",")).join("\n")],{type:"text/csv;charset=utf-8"});
-  const url=URL.createObjectURL(blob), a=document.createElement("a");
-  a.href=url; a.download=`portfolio_var_${optState.inspected?.id ?? "simulation"}_${optState.asOf || "latest"}.csv`;
-  document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
 }
 
 function csvCell(value) {
@@ -1705,18 +1469,18 @@ function downloadInspectedCsv() {
     ["Portfolio Volatility",sim.volatility],
     ["Sharpe Ratio",sim.sharpe],
     [],
-    ["Security","Weight","Local Price","Currency","USD FX","FX Date","USD Price","Target Value USD","Shares","Equivalent Contracts","Rounded Contracts","Contract Notional USD","Actual Value USD","EWMA Price Return","TTM Dividend Yield","Weighted Price Return","Weighted Dividend Yield","Variance Contribution"]
+    ["Security","Weight","Local Price","Currency","USD FX","FX Date","USD Price","Target Value USD","Units","Agreed Price","Contracts","Contract Notional USD","Exposure USD","Current Value USD","EWMA Price Return","TTM Dividend Yield","Weighted Price Return","Weighted Dividend Yield","Variance Contribution"]
   ];
   const allocation = shareAllocation(sim);
   optState.assets.forEach((asset,i) => {
     const w = sim.weights[i], er = Number(optState.ewma[asset] || 0), dy = Number(optState.dividends[asset] || 0);
     const a = allocation.rows[i];
     rows.push([asset,w,a.localPrice,a.currency,a.fxDisplay,a.fxDate,a.usdPrice,a.targetValue,
-      a.isFuture ? "" : a.shares,
-      a.isFuture ? a.equivalentContracts : "",
+      a.isFuture ? a.underlyingUnits : a.shares,
+      a.isFuture ? a.agreedPrice : "",
       a.isFuture ? a.roundedContracts : "",
       a.isFuture ? a.contractNotional : "",
-      a.actualValue,er,dy,w*er,w*dy,sim.varianceContributions[i]]);
+      a.actualValue,a.currentValue,er,dy,w*er,w*dy,sim.varianceContributions[i]]);
   });
   rows.push([]);
   rows.push(["Invested",allocation.invested]);
@@ -1734,8 +1498,8 @@ function downloadInspectedCsv() {
   URL.revokeObjectURL(url);
 }
 
-async function runOptimization(varOnly=false, stressOnly=false) {
-  const button = document.getElementById(stressOnly ? "calculateStress" : (varOnly ? "calculateVar" : "optRun"));
+async function runOptimization(holdingsOnly=false) {
+  const button = document.getElementById("optRun");
   const requested = parseSymbols(document.getElementById("optSymbols").value);
   const lookback = Number(document.getElementById("optLookback").value) || 90;
   const count = Math.max(100, Math.min(50000, Number(document.getElementById("optSimulationCount").value) || 5000));
@@ -1748,12 +1512,12 @@ async function runOptimization(varOnly=false, stressOnly=false) {
     setStatus("Enter at least one security.");
     return;
   }
-  if (!varOnly && maxWeightPct/100 < 1/requested.length - 1e-12) {
+  if (!holdingsOnly && maxWeightPct/100 < 1/requested.length - 1e-12) {
     setStatus(`Maximum weight is too low. With ${requested.length} securities it must be at least ${(100/requested.length).toFixed(1)}%.`);
     return;
   }
 
-  if (!stressOnly) button.disabled = true;
+  if (!holdingsOnly) button.disabled = true;
   setStatus("Loading RiskSnap analytics...");
   try {
     const corrResponse = await fetch(OPT_CORRELATIONS_ENDPOINT, {
@@ -1766,21 +1530,6 @@ async function runOptimization(varOnly=false, stressOnly=false) {
 
     const normalized = normalizeCorrelationPayload(corrData, requested);
 
-    let varHistory = normalized.history;
-    if (lookback !== 250) {
-      setStatus("Loading 250-day history for VaR...");
-      const varResponse = await fetch(OPT_CORRELATIONS_ENDPOINT, {
-        method:"POST",
-        headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({lookback:250,fx_gold_oil:[],yields:[],equities:requested.join(", ")})
-      });
-      const varData = await varResponse.json();
-      if (!varResponse.ok || !Array.isArray(varData.assets) || !varData.assets.length) {
-        throw new Error((varData.messages || [varData.error || varResponse.statusText]).join(" "));
-      }
-      varHistory = normalizeCorrelationPayload(varData, requested).history;
-    }
-
     const validAssets = normalized.assets.filter((asset,i) =>
       Number.isFinite(normalized.vol[i]) &&
       normalized.vol[i] > 0 &&
@@ -1792,8 +1541,6 @@ async function runOptimization(varOnly=false, stressOnly=false) {
     optState.assets = validAssets;
     optState.vol = indices.map(i => normalized.vol[i]);
     optState.corr = indices.map(i => indices.map(j => normalized.corr[i][j]));
-    optState.history = {};
-    validAssets.forEach(asset => optState.history[asset] = Array.isArray(varHistory[asset]) ? varHistory[asset] : []);
     optState.ewma = {};
     validAssets.forEach(asset => optState.ewma[asset] = Number(normalized.ewma[asset]));
     optState.asOf = normalized.asOf;
@@ -1859,7 +1606,7 @@ async function runOptimization(varOnly=false, stressOnly=false) {
     optState.riskFreeAsOf = rfResult.date || normalized.riskFreeAsOf;
     optState.loadedPortfolio = buildLoadedPortfolio(loadedSource);
 
-    if (varOnly) {
+    if (holdingsOnly) {
       if (!optState.loadedPortfolio) {
         optState.loadedPortfolio = portfolioMetrics(Array(validAssets.length).fill(1/validAssets.length), "loaded");
         optState.loadedPortfolio.label = "Current symbols (equal weight)";
@@ -1867,16 +1614,8 @@ async function runOptimization(varOnly=false, stressOnly=false) {
         optState.loadedPortfolio.investmentAmount = optState.investmentAmount;
       }
       optState.inspected = optState.loadedPortfolio;
-      inspectSimulation("loaded",false,!stressOnly);
-      if (stressOnly) {
-        setStatus(`Portfolio holdings loaded: ${optState.loadedPortfolio.label}.`);
-        return;
-      }
-      renderHistoricalVar(optState.loadedPortfolio);
-      document.getElementById("optAsOf").textContent =
-        ` Risk data: ${optState.asOf || "latest"}; RF: ${optState.riskFreeAsOf || "latest"}.`;
-      setStatus(`VaR calculated for ${optState.loadedPortfolio.label}.`);
-      document.getElementById("optVarPanel").scrollIntoView({behavior:"smooth",block:"start"});
+      inspectSimulation("loaded", false);
+      setStatus(`Portfolio holdings loaded: ${optState.loadedPortfolio.label}.`);
       return;
     }
 
@@ -1891,8 +1630,6 @@ async function runOptimization(varOnly=false, stressOnly=false) {
     renderChart();
     document.getElementById("simulationInspector").hidden = false;
 
-    // A selected preset or saved portfolio keeps its own HVaR result. With no
-    // loaded source, show the maximum-Sharpe simulation as before.
     if (optState.loadedPortfolio) {
       inspectSimulation("loaded");
     } else if (optState.maxSharpe) {
@@ -1909,28 +1646,10 @@ async function runOptimization(varOnly=false, stressOnly=false) {
     );
   } catch (err) {
     console.error(err);
-    setStatus(`${varOnly ? "VaR calculation" : "Optimization"} failed: ${err.message || err}`);
+    setStatus(`${holdingsOnly ? "Portfolio loading" : "Optimization"} failed: ${err.message || err}`);
   } finally {
-    if (!stressOnly) button.disabled = false;
-    else button.removeAttribute("disabled");
+    if (!holdingsOnly) button.disabled = false;
   }
-}
-
-function calculateVarForCurrentSelection() {
-  const requested = parseSymbols(document.getElementById("optSymbols").value);
-  const sameAssets = requested.length === optState.assets.length &&
-    requested.every((asset,index) => asset === optState.assets[index]);
-
-  if (optState.inspected && sameAssets) {
-    renderHistoricalVar(optState.inspected);
-    const label = optState.inspected.id === "loaded"
-      ? optState.inspected.label
-      : `simulation #${optState.inspected.id}`;
-    setStatus(`VaR calculated for ${label}.`);
-    document.getElementById("optVarPanel").scrollIntoView({behavior:"smooth",block:"start"});
-    return;
-  }
-  runOptimization(true);
 }
 
 document.getElementById("optPreset").addEventListener("change", event => {
@@ -1940,9 +1659,6 @@ document.getElementById("optPreset").addEventListener("change", event => {
   document.getElementById("optSymbols").value = OPT_PRESETS[key];
   optState.inspected = null;
   optState.loadedPortfolio = null;
-  document.getElementById("optVarSummary").innerHTML = "";
-  document.getElementById("optVarChart").innerHTML = "";
-  resetStressResult();
   scheduleHoldingsRefresh(0);
 });
 
@@ -1953,9 +1669,6 @@ document.getElementById("optPortfolio").addEventListener("change", event => {
   document.getElementById("optSymbols").value = symbolsFromPortfolio(name).join(", ");
   optState.inspected = null;
   optState.loadedPortfolio = null;
-  document.getElementById("optVarSummary").innerHTML = "";
-  document.getElementById("optVarChart").innerHTML = "";
-  resetStressResult();
   scheduleHoldingsRefresh(0);
 });
 
@@ -1964,9 +1677,6 @@ document.getElementById("optSymbols").addEventListener("input", () => {
   document.getElementById("optPortfolio").value = "";
   optState.inspected = null;
   optState.loadedPortfolio = null;
-  document.getElementById("optVarSummary").innerHTML = "";
-  document.getElementById("optVarChart").innerHTML = "";
-  resetStressResult();
   scheduleHoldingsRefresh();
 });
 
@@ -1977,12 +1687,10 @@ document.getElementById("optInvestmentAmount").addEventListener("change", event 
     renderSummary();
   }
   optState.roundedContracts = {};
-  resetStressResult();
   if (optState.inspected) inspectSimulation(optState.inspected.id);
 });
 
 document.getElementById("optRun").addEventListener("click", () => runOptimization(false));
-document.getElementById("calculateVar").addEventListener("click", calculateVarForCurrentSelection);
 document.getElementById("inspectSimulationButton").addEventListener("click", () => {
   inspectSimulation(Number(document.getElementById("inspectSimulationNumber").value));
 });
@@ -1991,13 +1699,6 @@ document.getElementById("inspectSimulationNumber").addEventListener("keydown", e
 });
 document.getElementById("downloadSimulationCsv").addEventListener("click", downloadInspectedCsv);
 document.getElementById("savePortfolio").addEventListener("click", saveCurrentPortfolio);
-document.getElementById("downloadVarCsv").addEventListener("click", downloadVarCsv);
-document.getElementById("stressScenario").addEventListener("change", () => {
-  updateStressScenarioNote();
-  resetStressResult();
-});
-document.getElementById("calculateStress").addEventListener("click", calculateStressVar);
-document.getElementById("downloadStressCsv").addEventListener("click", downloadStressCsv);
 document.getElementById("inspectMaxSharpe").addEventListener("click", () => optState.maxSharpe && inspectSimulation(optState.maxSharpe.id));
 document.getElementById("inspectMinVol").addEventListener("click", () => optState.minVol && inspectSimulation(optState.minVol.id));
 document.getElementById("inspectMaxReturn").addEventListener("click", () => optState.maxReturn && inspectSimulation(optState.maxReturn.id));
@@ -2005,19 +1706,17 @@ document.getElementById("inspectEqualWeight").addEventListener("click", () => op
 document.getElementById("inspectLoadedPortfolio").addEventListener("click", () => optState.loadedPortfolio && inspectSimulation("loaded"));
 
 async function initializeOptimizationPage() {
-  const stressSelect=document.getElementById("stressScenario");
-  stressSelect.innerHTML=`<option value="" selected>View all scenarios — select one</option>`+OPT_STRESS_SCENARIOS.map(item =>
-    `<option value="${escapeHtml(item.id)}">${escapeHtml(item.label)}</option>`
-  ).join("");
-  updateStressScenarioNote();
+  // Saved portfolios live in this browser and do not depend on the backend
+  // configuration service. Load them even when presets are temporarily
+  // unavailable.
+  refreshPortfolioSelector();
+  scheduleHoldingsRefresh(0);
   try {
     await loadOptimizationConfig();
   } catch (err) {
     setStatus(`RiskSnap configuration unavailable: ${err.message || err}`);
     return;
   }
-  refreshPortfolioSelector();
-  scheduleHoldingsRefresh(0);
 }
 initializeOptimizationPage();
 </script>
