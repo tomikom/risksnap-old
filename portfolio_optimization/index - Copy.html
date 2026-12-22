@@ -62,9 +62,9 @@ title: Portfolio Optimization
     <strong>Sharpe:</strong>
     (weighted EWMA price return + weighted TTM dividend yield − 1Y USD risk-free rate)
     ÷ portfolio volatility.
-    Optimization and its volatility and Sharpe statistics currently use ordinary equities only.
-    Futures and equity options remain available in loaded portfolios and are shown separately,
-    but are excluded until combined derivative-risk calculations are connected.
+    Equities use whole shares. Futures use fractional contract equivalents for the optimized
+    exposure, with an editable whole-contract implementation check. Change the investment amount
+    to see how the contract equivalents scale.
     <span id="optAsOf"></span>
   </div>
 
@@ -125,7 +125,7 @@ title: Portfolio Optimization
     <div class="inspector-header">
       <div>
         <div class="opt-panel-title">Portfolio Holdings</div>
-        <div class="opt-chart-note">The displayed volatility and Sharpe use ordinary equities only. Futures units, agreed price, initial margin and current gain/loss are shown separately. Initial-margin defaults are IBKR Canada/US overnight requirements in USD as of September 20, 2026 and remain editable.</div>
+        <div class="opt-chart-note">All risk calculations use the holdings shown below. Shares may be edited before calculating or saving.</div>
       </div>
       <div class="inspector-controls">
         <label for="inspectSimulationNumber">Simulation #</label>
@@ -149,12 +149,10 @@ title: Portfolio Optimization
             <th>USD FX</th>
             <th>USD Price</th>
             <th>Target $</th>
-            <th>Units</th>
-            <th>Agreed Price</th>
-            <th>Contracts</th>
-            <th>Initial Margin $</th>
-            <th>Exposure $</th>
-            <th>Current Value $</th>
+            <th>Shares</th>
+            <th>Equivalent Contracts</th>
+            <th>Rounded Contracts</th>
+            <th>Actual $</th>
             <th>EWMA Price Return</th>
             <th>TTM Div Yield</th>
             <th>Wtd Price Return</th>
@@ -165,26 +163,6 @@ title: Portfolio Optimization
         <tbody id="inspectBody"></tbody>
         <tfoot id="inspectFoot"></tfoot>
       </table>
-    </div>
-
-    <div class="opt-options-panel">
-      <div class="opt-panel-title">Equity Options</div>
-      <div class="opt-option-entry">
-        <label>Underlying <select id="optOptionUnderlying"></select></label>
-        <label>Trade date <input id="optOptionTradeDate" type="date"></label>
-        <label>Expiry <input id="optOptionExpiry" type="date"></label>
-        <label>Strike <input id="optOptionStrike" type="number" min="0" step="any"></label>
-        <label>Type <select id="optOptionType"><option value="call">Call</option><option value="put">Put</option></select></label>
-        <label>Contracts <input id="optOptionContracts" type="number" step="1" value="1"></label>
-        <button id="optOptionAdd" type="button">Add option</button>
-      </div>
-      <div class="opt-chart-note">Signed contracts: positive is long and negative is short. Multiplier 100. Standard, unadjusted listed equity options only. Options and futures are excluded from the displayed volatility and Sharpe until combined derivative-risk calculations are connected.</div>
-      <div class="opt-table-wrap">
-        <table class="opt-table">
-          <thead><tr><th>Underlying</th><th>Trade date</th><th>Expiry</th><th>Strike</th><th>Put/Call</th><th>Contracts</th><th>Multiplier</th><th></th></tr></thead>
-          <tbody id="optOptionsBody"><tr><td colspan="8">No equity options added.</td></tr></tbody>
-        </table>
-      </div>
     </div>
 
     <div class="sharpe-check-box">
@@ -384,8 +362,6 @@ h1 { color:white; text-align:center; background-color:#3A5FCD; }
 .opt-table th:first-child, .opt-table td:first-child { text-align:left; }
 .opt-table tfoot td { font-weight:700; border-top:2px solid #999; }
 .opt-contract-input,
-.opt-futures-units-input,
-.opt-margin-input,
 .opt-share-input {
   width:72px;
   padding:3px 5px;
@@ -394,18 +370,6 @@ h1 { color:white; text-align:center; background-color:#3A5FCD; }
   text-align:right;
   font:inherit;
 }
-.opt-margin-input { width:92px; }
-.opt-options-panel { margin-top:14px; padding-top:12px; border-top:1px solid #ddd; }
-.opt-option-entry { display:flex; gap:9px; align-items:flex-end; flex-wrap:wrap; margin:7px 0; }
-.opt-option-entry label { display:flex; flex-direction:column; gap:3px; font-size:11px; color:#555; }
-.opt-option-entry input, .opt-option-entry select { min-height:30px; padding:4px 6px; box-sizing:border-box; }
-#optOptionUnderlying { min-width:120px; }
-#optOptionStrike { width:95px; }
-#optOptionContracts { width:80px; }
-#optOptionAdd, .opt-option-remove { cursor:pointer; border:1px solid #9eb6ce; border-radius:4px; background:#edf5ff; color:#244c73; padding:5px 9px; }
-.opt-option-field { padding:3px 5px; box-sizing:border-box; }
-input.opt-option-field[type="date"] { width:132px; }
-input.opt-option-field[type="number"] { width:92px; text-align:right; }
 .inspector-header {
   display:flex;
   justify-content:space-between;
@@ -519,36 +483,29 @@ const OPT_STRESS_SCENARIOS = [
 ];
 
 const OPT_FUTURES = {
-  // IBKR Canada resident / US futures overnight initial margin, USD,
-  // retrieved September 20, 2026. Long and short requirements can differ.
-  "MGC=F": {multiplier:10, unit:"troy oz", marginLong:4145.34, marginShort:4205.34},
-  "SIL=F": {multiplier:1000, unit:"troy oz", marginLong:13677.78, marginShort:12877.78},
-  "CL=F":  {multiplier:1000, unit:"barrels", marginLong:19459.21, marginShort:19519.21},
-  "ZC=F":  {multiplier:5000, unit:"bushels", marginLong:2079.61, marginShort:2279.61},
-  "ZS=F":  {multiplier:5000, unit:"bushels", marginLong:4717.76, marginShort:5667.76},
-  "KE=F":  {multiplier:5000, unit:"bushels", marginLong:4223.88, marginShort:4961.38},
-  "NG=F":  {multiplier:10000, unit:"MMBtu", marginLong:6554.71, marginShort:6284.71},
-  "HG=F":  {multiplier:25000, unit:"lb", marginLong:25180.625, marginShort:24780.625},
-  "LE=F":  {multiplier:40000, unit:"lb", marginLong:6462.70, marginShort:6442.70},
-  "GF=F":  {multiplier:50000, unit:"lb", marginLong:13313.42, marginShort:13600.92},
-  "KC=F":  {multiplier:37500, unit:"lb", marginLong:18020.71, marginShort:18020.71},
-  "CC=F":  {multiplier:10, unit:"metric tonnes", marginLong:12288.79, marginShort:12288.79},
-  "CT=F":  {multiplier:50000, unit:"lb", marginLong:3775.63, marginShort:3775.63},
-  "SB=F":  {multiplier:112000, unit:"lb", marginLong:2124.86, marginShort:2124.86},
-  "OJ=F":  {multiplier:15000, unit:"lb", marginLong:7576.29, marginShort:7576.29},
-  "LBS=F": {multiplier:27500, unit:"board ft", marginLong:2570.82, marginShort:2777.07}
+  "MGC=F": {multiplier:10, unit:"troy oz"},
+  "SIL=F": {multiplier:1000, unit:"troy oz"},
+  "CL=F":  {multiplier:1000, unit:"barrels"},
+  "ZC=F":  {multiplier:5000, unit:"bushels"},
+  "ZS=F":  {multiplier:5000, unit:"bushels"},
+  "KE=F":  {multiplier:5000, unit:"bushels"},
+  "NG=F":  {multiplier:10000, unit:"MMBtu"},
+  "HG=F":  {multiplier:25000, unit:"lb"}
 };
 
 function futureSpec(asset) {
   return OPT_FUTURES[String(asset || "").trim().toUpperCase()] || null;
 }
 
-// RiskSnap's history endpoints already return futures in normalized dollar
-// quote units, including grain futures in dollars per bushel.
+// The correlations endpoint's return calculations are already validated and
+// must remain unchanged. Only normalize the historical price level when it is
+// used for dollar MTM: Yahoo quotes these grain futures in cents per bushel.
 function historicalMtmUnitPrice(asset, price) {
   const value = Number(price);
   if (!Number.isFinite(value)) return NaN;
-  return value;
+  return ["ZC=F","ZS=F","KE=F"].includes(String(asset || "").trim().toUpperCase())
+    ? value / 100
+    : value;
 }
 
 async function loadOptimizationConfig() {
@@ -909,7 +866,7 @@ function shareAllocation(sim) {
           : (Number.isFinite(localPrice) && Number.isFinite(fxToUsd) ? localPrice * fxToUsd : NaN));
 
     const loadedQuantity = Number(sim.loadedQuantities && sim.loadedQuantities[asset]);
-    const hasLoadedQuantity = Number.isFinite(loadedQuantity);
+    const hasLoadedQuantity = Number.isFinite(loadedQuantity) && loadedQuantity >= 0;
     const targetValue = amount * sim.weights[i];
 
     if (isFuture) {
@@ -923,29 +880,17 @@ function shareAllocation(sim) {
       const overrideKey = `${sim.id}|${asset}`;
       const override = Number(optState.roundedContracts[overrideKey]);
       const roundedContracts = hasLoadedQuantity
-        ? loadedQuantity
+        ? Math.max(0, Math.trunc(loadedQuantity))
         : (Number.isFinite(override)
             ? Math.max(0, Math.trunc(override))
             : (Number.isFinite(equivalentContracts) ? Math.max(0, Math.round(equivalentContracts)) : 0));
 
       const actualValue = roundedContracts * (Number.isFinite(contractNotional) ? contractNotional : 0);
-      const agreedPrice = Number(sim.futuresAgreedPrices && sim.futuresAgreedPrices[asset]);
-      const currentValue = Number.isFinite(agreedPrice) && agreedPrice > 0 && Number.isFinite(localPrice)
-        ? (localPrice - agreedPrice) * roundedContracts * spec.multiplier
-        : NaN;
-      const underlyingUnits = roundedContracts * spec.multiplier;
-      const defaultMarginPerContract = roundedContracts < 0 ? spec.marginShort : spec.marginLong;
-      const defaultInitialMargin = Math.abs(roundedContracts) * defaultMarginPerContract;
-      const savedInitialMargin = Number(sim.futuresInitialMargins && sim.futuresInitialMargins[asset]);
-      const initialMargin = Number.isFinite(savedInitialMargin) && savedInitialMargin >= 0
-        ? savedInitialMargin
-        : defaultInitialMargin;
 
       return {
         asset,isFuture,spec,localPrice,currency,fxToUsd,fxDisplay,
         fxDate:fxInfo.date,fxSource:fxInfo.source,usdPrice,targetValue,
-        shares:null,equivalentContracts,roundedContracts,underlyingUnits,agreedPrice,contractNotional,
-        actualValue,currentValue,initialMargin,defaultMarginPerContract
+        shares:null,equivalentContracts,roundedContracts,contractNotional,actualValue
       };
     }
 
@@ -957,15 +902,12 @@ function shareAllocation(sim) {
     return {
       asset,isFuture,spec:null,localPrice,currency,fxToUsd,fxDisplay,
       fxDate:fxInfo.date,fxSource:fxInfo.source,usdPrice,targetValue,
-      shares,equivalentContracts:null,roundedContracts:null,underlyingUnits:null,agreedPrice:null,
-      contractNotional:null,actualValue,currentValue:actualValue,initialMargin:0,defaultMarginPerContract:0
+      shares,equivalentContracts:null,roundedContracts:null,contractNotional:null,actualValue
     };
   });
 
   const invested = rows.reduce((sum,row) => sum + row.actualValue,0);
-  const currentValue = rows.reduce((sum,row) => sum + (Number.isFinite(row.currentValue) ? row.currentValue : 0),0);
-  const initialMargin = rows.reduce((sum,row) => sum + (Number.isFinite(row.initialMargin) ? row.initialMargin : 0),0);
-  return {rows,invested,currentValue,initialMargin,cash:amount-invested};
+  return {rows,invested,cash:amount-invested};
 }
 
 async function loadCanonicalRiskFree(asOf, fallback) {
@@ -1021,17 +963,13 @@ function randomWeights(n, rng, maxWeight) {
 
 function portfolioMetrics(weights, id) {
   const n = optState.assets.length;
-  const equityWeightTotal = weights.reduce((sum, weight, i) => sum + (futureSpec(optState.assets[i]) ? 0 : Number(weight) || 0), 0);
-  const riskWeights = weights.map((weight, i) =>
-    futureSpec(optState.assets[i]) || !(equityWeightTotal > 0) ? 0 : (Number(weight) || 0) / equityWeightTotal
-  );
   let priceReturn = 0;
   let dividendYield = 0;
 
   for (let i=0; i<n; i++) {
     const asset = optState.assets[i];
-    priceReturn += riskWeights[i] * Number(optState.ewma[asset] || 0);
-    dividendYield += riskWeights[i] * Number(optState.dividends[asset] || 0);
+    priceReturn += weights[i] * Number(optState.ewma[asset] || 0);
+    dividendYield += weights[i] * Number(optState.dividends[asset] || 0);
   }
 
   let variance = 0;
@@ -1040,11 +978,11 @@ function portfolioMetrics(weights, id) {
     let rowCovWeighted = 0;
     for (let j=0; j<n; j++) {
       const cov = optState.vol[i] * optState.vol[j] * optState.corr[i][j];
-      const term = riskWeights[i] * riskWeights[j] * cov;
+      const term = weights[i] * weights[j] * cov;
       variance += term;
-      rowCovWeighted += riskWeights[j] * cov;
+      rowCovWeighted += weights[j] * cov;
     }
-    varianceContributions[i] = riskWeights[i] * rowCovWeighted;
+    varianceContributions[i] = weights[i] * rowCovWeighted;
   }
 
   const volatility = variance >= -1e-12 ? Math.sqrt(Math.max(0,variance)) : NaN;
@@ -1056,7 +994,6 @@ function portfolioMetrics(weights, id) {
   return {
     id,
     weights: weights.slice(),
-    riskWeights,
     priceReturn,
     dividendYield,
     totalReturn,
@@ -1082,8 +1019,7 @@ function buildLoadedPortfolio(source) {
   const saved = readSavedPortfolios()[source.name];
   const quantities = saved && saved.shares && typeof saved.shares === "object" ? saved.shares : {};
   const values = optState.assets.map(asset => {
-    const rawQuantity = Number(quantities[asset]) || 0;
-    const quantity = futureSpec(asset) ? rawQuantity : Math.max(0, rawQuantity);
+    const quantity = Math.max(0, Number(quantities[asset]) || 0);
     const usdPrice = Number(optState.usdPrices[asset]);
     const localPrice = Number(optState.prices[asset]);
     const price = Number.isFinite(usdPrice) && usdPrice > 0 ? usdPrice : localPrice;
@@ -1095,21 +1031,14 @@ function buildLoadedPortfolio(source) {
   const sim = portfolioMetrics(values.map(value => value/total), "loaded");
   sim.label = source.name;
   sim.sourceType = "saved";
-  sim.loadedQuantities = Object.fromEntries(optState.assets.map(asset => [asset,
-    futureSpec(asset) ? (Number(quantities[asset]) || 0) : Math.max(0,Number(quantities[asset]) || 0)
-  ]));
-  sim.futuresAgreedPrices = { ...(saved.futuresAgreedPrices || {}) };
-  sim.futuresInitialMargins = { ...(saved.futuresInitialMargins || {}) };
-  sim.options = Array.isArray(saved.options) ? saved.options.map(option => ({ ...option, multiplier:100 })) : [];
-  sim.bookValue = Math.max(0, Number(saved.bookValue) || 0);
+  sim.loadedQuantities = Object.fromEntries(optState.assets.map(asset => [asset,Math.max(0,Number(quantities[asset]) || 0)]));
   sim.investmentAmount = total;
   return sim;
 }
 
 function portfolioFromQuantities(quantities, label="Current holdings") {
   const values = optState.assets.map(asset => {
-    const rawQuantity = Number(quantities?.[asset]) || 0;
-    const quantity = futureSpec(asset) ? rawQuantity : Math.max(0, rawQuantity);
+    const quantity = Math.max(0, Number(quantities?.[asset]) || 0);
     const usdPrice = Number(optState.usdPrices[asset]);
     const localPrice = Number(optState.prices[asset]);
     const price = Number.isFinite(usdPrice) && usdPrice > 0 ? usdPrice : localPrice;
@@ -1121,9 +1050,7 @@ function portfolioFromQuantities(quantities, label="Current holdings") {
   const sim = portfolioMetrics(values.map(value => value/total), "loaded");
   sim.label = label;
   sim.sourceType = "holdings";
-  sim.loadedQuantities = Object.fromEntries(optState.assets.map(asset => [asset,
-    futureSpec(asset) ? (Number(quantities?.[asset]) || 0) : Math.max(0,Number(quantities?.[asset]) || 0)
-  ]));
+  sim.loadedQuantities = Object.fromEntries(optState.assets.map(asset => [asset,Math.max(0,Number(quantities?.[asset]) || 0)]));
   sim.investmentAmount = total;
   return sim;
 }
@@ -1136,14 +1063,6 @@ function scheduleHoldingsRefresh(delay=350) {
 function saveCurrentPortfolio() {
   const sim = optState.inspected;
   if (!sim || !optState.assets.length) return;
-  const invalidOption = (Array.isArray(sim.options) ? sim.options : []).find(option =>
-    !option.underlying || !option.tradeDate || !option.expiry || option.expiry < option.tradeDate ||
-    !(Number(option.strike) > 0) || Math.trunc(Number(option.contracts) || 0) === 0
-  );
-  if (invalidOption) {
-    setStatus("Complete every option's dates, strike and non-zero contracts before saving.");
-    return;
-  }
   const allocation = shareAllocation(sim);
   const suggested = sim.sourceType === "saved" ? sim.label : "";
   const name = window.prompt("Portfolio name", suggested || "My Portfolio");
@@ -1154,22 +1073,6 @@ function saveCurrentPortfolio() {
   portfolios[cleanName] = {
     securities: allocation.rows.map(row => row.asset),
     shares: Object.fromEntries(allocation.rows.map(row => [row.asset,row.isFuture ? row.roundedContracts : row.shares])),
-    futuresAgreedPrices: Object.fromEntries(allocation.rows
-      .filter(row => row.isFuture && Number.isFinite(row.agreedPrice) && row.agreedPrice > 0)
-      .map(row => [row.asset,row.agreedPrice])),
-    futuresInitialMargins: Object.fromEntries(allocation.rows
-      .filter(row => row.isFuture && Number.isFinite(row.initialMargin) && row.initialMargin >= 0)
-      .map(row => [row.asset,row.initialMargin])),
-    options: Array.isArray(sim.options) ? sim.options.map(option => ({
-      underlying: String(option.underlying || "").trim().toUpperCase(),
-      tradeDate: String(option.tradeDate || ""),
-      expiry: String(option.expiry || ""),
-      strike: Number(option.strike) || 0,
-      optionType: option.optionType === "put" ? "put" : "call",
-      contracts: Math.trunc(Number(option.contracts) || 0),
-      multiplier:100
-    })) : [],
-    bookValue: Math.max(0, Number(sim.bookValue) || 0),
     investmentAmount: allocation.invested,
     savedAt: new Date().toISOString()
   };
@@ -1186,27 +1089,17 @@ function saveCurrentPortfolio() {
 function runSimulations(count, seed, maxWeightPct) {
   const rng = mulberry32(seed);
   const n = optState.assets.length;
-  const equityIndices = optState.assets.map((asset,i) => futureSpec(asset) ? -1 : i).filter(i => i >= 0);
-  const equityCount = equityIndices.length;
   const cap = maxWeightPct / 100;
   const simulations = [];
 
-  if (!equityCount) return {simulations, equalWeight:null};
-  const expandEquityWeights = equityWeights => {
-    const result = Array(n).fill(0);
-    equityIndices.forEach((assetIndex,i) => result[assetIndex] = equityWeights[i]);
-    return result;
-  };
-
   // Simulation 0 is deliberately equal-weight for a stable checking reference.
-  const equalWeights = expandEquityWeights(Array(equityCount).fill(1/equityCount));
+  const equalWeights = Array(n).fill(1/n);
   const equalWeight = portfolioMetrics(equalWeights, 0);
   simulations.push(equalWeight);
 
   for (let id=1; id<=count; id++) {
-    const equityWeights = randomWeights(equityCount, rng, cap);
-    if (!equityWeights) continue;
-    const weights = expandEquityWeights(equityWeights);
+    const weights = randomWeights(n, rng, cap);
+    if (!weights) continue;
     simulations.push(portfolioMetrics(weights, id));
   }
   return {simulations, equalWeight};
@@ -1342,71 +1235,6 @@ function renderChart() {
   });
 }
 
-function renderOptimizationOptions(sim) {
-  const select = document.getElementById("optOptionUnderlying");
-  const body = document.getElementById("optOptionsBody");
-  const addButton = document.getElementById("optOptionAdd");
-  if (!select || !body || !addButton) return;
-  if (!Array.isArray(sim.options)) sim.options = [];
-
-  const prior = select.value;
-  const equities = optState.assets.filter(asset => !futureSpec(asset));
-  select.innerHTML = equities.length
-    ? equities.map(asset => `<option value="${escapeHtml(asset)}">${escapeHtml(asset)}</option>`).join("")
-    : '<option value="">Select an equity holding</option>';
-  if (equities.includes(prior)) select.value = prior;
-
-  body.innerHTML = sim.options.length ? sim.options.map((option,index) => `
-    <tr data-option-index="${index}">
-      <td>${escapeHtml(option.underlying)}</td>
-      <td><input class="opt-option-field" data-field="tradeDate" type="date" value="${escapeHtml(option.tradeDate || "")}"></td>
-      <td><input class="opt-option-field" data-field="expiry" type="date" value="${escapeHtml(option.expiry || "")}"></td>
-      <td><input class="opt-option-field" data-field="strike" type="number" min="0" step="any" value="${Number(option.strike) || ""}"></td>
-      <td><select class="opt-option-field" data-field="optionType"><option value="call" ${option.optionType === "call" ? "selected" : ""}>Call</option><option value="put" ${option.optionType === "put" ? "selected" : ""}>Put</option></select></td>
-      <td><input class="opt-option-field" data-field="contracts" type="number" step="1" value="${Math.trunc(Number(option.contracts) || 0)}"></td>
-      <td>100</td>
-      <td><button type="button" class="opt-option-remove" data-index="${index}">Remove</button></td>
-    </tr>`).join("") : '<tr><td colspan="8">No equity options added.</td></tr>';
-
-  body.querySelectorAll(".opt-option-field").forEach(input => {
-    input.onchange = () => {
-      const index = Number(input.closest("tr")?.dataset.optionIndex);
-      const option = sim.options[index];
-      if (!option) return;
-      const field = input.dataset.field;
-      option[field] = field === "strike" || field === "contracts" ? Number(input.value) || 0 : input.value;
-      renderOptimizationOptions(sim);
-    };
-  });
-  body.querySelectorAll(".opt-option-remove").forEach(button => {
-    button.onclick = () => {
-      sim.options.splice(Number(button.dataset.index),1);
-      inspectSimulation(sim.id,true,false);
-    };
-  });
-
-  addButton.onclick = () => {
-    const underlying = String(select.value || "").trim().toUpperCase();
-    const tradeDate = document.getElementById("optOptionTradeDate")?.value || "";
-    const expiry = document.getElementById("optOptionExpiry")?.value || "";
-    const strike = Number(document.getElementById("optOptionStrike")?.value);
-    const optionType = document.getElementById("optOptionType")?.value === "put" ? "put" : "call";
-    const contracts = Math.trunc(Number(document.getElementById("optOptionContracts")?.value) || 0);
-    if (!underlying || !tradeDate || !expiry || !(strike > 0) || contracts === 0) {
-      setStatus("Complete the option underlying, dates, strike and non-zero contracts.");
-      return;
-    }
-    if (expiry < tradeDate) {
-      setStatus("Option expiry cannot be before its trade date.");
-      return;
-    }
-    sim.options.push({underlying,tradeDate,expiry,strike,optionType,contracts,multiplier:100});
-    if (sim.id === "loaded") optState.loadedPortfolio = sim;
-    setStatus(`Added ${underlying} ${optionType}. Save the portfolio to retain it.`);
-    inspectSimulation(sim.id,true,false);
-  };
-}
-
 function inspectSimulation(id, preserveVar=false, scrollToHoldings=true) {
   const sim = id === "loaded"
     ? optState.loadedPortfolio
@@ -1426,17 +1254,14 @@ function inspectSimulation(id, preserveVar=false, scrollToHoldings=true) {
   if (sim.id !== "loaded") document.getElementById("inspectSimulationNumber").value = sim.id;
   document.getElementById("downloadSimulationCsv").disabled = false;
   document.getElementById("savePortfolio").disabled = false;
-  const hasExcludedDerivatives = optState.assets.some((asset,i) => futureSpec(asset) && Math.abs(Number(sim.weights[i]) || 0) > 0) ||
-    (Array.isArray(sim.options) && sim.options.length > 0);
-  const riskPrefix = hasExcludedDerivatives ? "Equity-only " : "";
 
   document.getElementById("inspectSummary").innerHTML = `
     <span><strong>${sim.id === "loaded" ? "Loaded portfolio" : "Simulation"}:</strong> ${sim.id === "loaded" ? escapeHtml(sim.label) : `#${sim.id}`}</span>
-    <span><strong>${sim.sourceType === "saved" ? "Futures exposure plus equity value" : "Investment"}:</strong> ${fmtMoney(sim.investmentAmount ?? optState.investmentAmount,0)}</span>
+    <span><strong>Investment:</strong> ${fmtMoney(sim.investmentAmount ?? optState.investmentAmount,0)}</span>
     <span><strong>Total Return:</strong> ${fmtPct(sim.totalReturn,4)}</span>
-    <span><strong>${riskPrefix}Volatility:</strong> ${fmtPct(sim.volatility,4)}</span>
+    <span><strong>Volatility:</strong> ${fmtPct(sim.volatility,4)}</span>
     <span><strong>Risk-Free:</strong> ${fmtPct(optState.riskFree,4)}</span>
-    <span><strong>${riskPrefix}Sharpe:</strong> ${fmtNum(sim.sharpe,6)}</span>
+    <span><strong>Sharpe:</strong> ${fmtNum(sim.sharpe,6)}</span>
   `;
 
   const allocation = shareAllocation(sim);
@@ -1453,22 +1278,22 @@ function inspectSimulation(id, preserveVar=false, scrollToHoldings=true) {
       <td title="${escapeHtml(a.fxSource)} ${escapeHtml(a.fxDate)}">${Number.isFinite(a.fxDisplay) ? a.fxDisplay.toFixed(4) : "N/A"}</td>
       <td>${fmtMoney(a.usdPrice)}</td>
       <td>${fmtMoney(a.targetValue)}</td>
-      <td>${a.isFuture
-        ? `<input class="opt-futures-units-input" type="number" step="${a.spec.multiplier}" data-asset="${escapeHtml(asset)}" value="${a.underlyingUnits}"><div class="opt-unit-note">${escapeHtml(a.spec.unit)}</div>`
-        : `<input class="opt-share-input" type="number" min="0" step="1" data-asset="${escapeHtml(asset)}" value="${a.shares}">`}</td>
-      <td>${a.isFuture && Number.isFinite(a.agreedPrice) && a.agreedPrice > 0 ? a.agreedPrice.toLocaleString(undefined,{maximumFractionDigits:5}) : "—"}</td>
+      <td>${a.isFuture ? "—" : `<input class="opt-share-input" type="number" min="0" step="1" data-asset="${escapeHtml(asset)}" value="${a.shares}">`}</td>
       <td title="${a.isFuture ? `Contract notional ${fmtMoney(a.contractNotional)} (${a.spec.multiplier.toLocaleString()} ${a.spec.unit})` : ""}">
-        ${a.isFuture && Number.isFinite(a.roundedContracts) ? a.roundedContracts.toFixed(4) : "—"}
+        ${a.isFuture && Number.isFinite(a.equivalentContracts) ? a.equivalentContracts.toFixed(4) : "—"}
       </td>
-      <td>${a.isFuture
-        ? `<input class="opt-margin-input" type="number" min="0" step="0.01" data-asset="${escapeHtml(asset)}" value="${Number(a.initialMargin).toFixed(2)}" title="IBKR default ${fmtMoney(a.defaultMarginPerContract)} per contract; editable">`
-        : "—"}</td>
+      <td>
+        ${a.isFuture
+          ? `<input class="opt-contract-input" type="number" min="0" step="1"
+              data-sim-id="${sim.id}" data-asset="${escapeHtml(asset)}"
+              value="${a.roundedContracts}">`
+          : "—"}
+      </td>
       <td>${fmtMoney(a.actualValue)}</td>
-      <td>${a.isFuture ? (Number.isFinite(a.currentValue) ? fmtMoney(a.currentValue) : "Enter agreed price in Portfolio Analytics") : fmtMoney(a.currentValue)}</td>
       <td>${fmtPct(er,6)}</td>
       <td>${fmtPct(dy,6)}</td>
-      <td>${fmtPct((sim.riskWeights ? sim.riskWeights[i] : w)*er,6)}</td>
-      <td>${fmtPct((sim.riskWeights ? sim.riskWeights[i] : w)*dy,6)}</td>
+      <td>${fmtPct(w*er,6)}</td>
+      <td>${fmtPct(w*dy,6)}</td>
       <td>${fmtNum(sim.varianceContributions[i],10)}</td>
     </tr>`;
   }).join("");
@@ -1479,9 +1304,8 @@ function inspectSimulation(id, preserveVar=false, scrollToHoldings=true) {
       <td>${fmtPct(sim.weights.reduce((a,b)=>a+b,0),6)}</td>
       <td></td><td></td><td></td><td></td>
       <td>${fmtMoney(sim.investmentAmount ?? optState.investmentAmount)}</td>
-      <td></td><td></td><td></td><td>${fmtMoney(allocation.initialMargin)}</td>
+      <td></td><td></td><td></td>
       <td>${fmtMoney(allocation.invested)}</td>
-      <td>${fmtMoney(allocation.currentValue)}</td>
       <td></td><td></td>
       <td>${fmtPct(sim.priceReturn,6)}</td>
       <td>${fmtPct(sim.dividendYield,6)}</td>
@@ -1489,9 +1313,9 @@ function inspectSimulation(id, preserveVar=false, scrollToHoldings=true) {
     </tr>
     <tr>
       <td>Cash / (over-allocation)</td>
-      <td colspan="10"></td>
+      <td colspan="9"></td>
       <td>${fmtMoney(allocation.cash)}</td>
-      <td colspan="6"></td>
+      <td colspan="5"></td>
     </tr>`;
 
   document.querySelectorAll(".opt-contract-input").forEach(input => {
@@ -1501,28 +1325,6 @@ function inspectSimulation(id, preserveVar=false, scrollToHoldings=true) {
       const value = Math.max(0, Math.trunc(Number(event.target.value) || 0));
       optState.roundedContracts[`${simId}|${asset}`] = value;
       inspectSimulation(simId);
-    });
-  });
-
-  document.querySelectorAll(".opt-futures-units-input").forEach(input => {
-    input.addEventListener("change", event => {
-      const asset = String(event.target.dataset.asset || "").toUpperCase();
-      const currentAllocation = shareAllocation(optState.inspected);
-      const quantities = Object.fromEntries(currentAllocation.rows.map(row => [
-        row.asset,
-        row.asset === asset ? (Number(event.target.value) || 0) / row.spec.multiplier : (row.isFuture ? row.roundedContracts : row.shares)
-      ]));
-      const updated = portfolioFromQuantities(quantities, optState.inspected.label || "Current holdings");
-      if (!updated) return;
-      updated.futuresAgreedPrices = { ...(optState.inspected.futuresAgreedPrices || {}) };
-      updated.futuresInitialMargins = { ...(optState.inspected.futuresInitialMargins || {}) };
-      updated.options = Array.isArray(optState.inspected.options) ? optState.inspected.options.map(option => ({...option})) : [];
-      updated.bookValue = Number(optState.inspected.bookValue) || 0;
-      optState.loadedPortfolio = updated;
-      optState.inspected = updated;
-      resetStressResult();
-      inspectSimulation("loaded");
-      setStatus("Portfolio holdings updated. Futures risk continues to use signed exposure.");
     });
   });
 
@@ -1536,10 +1338,6 @@ function inspectSimulation(id, preserveVar=false, scrollToHoldings=true) {
       ]));
       const updated = portfolioFromQuantities(quantities, optState.inspected.label || "Current holdings");
       if (!updated) return;
-      updated.futuresAgreedPrices = { ...(optState.inspected.futuresAgreedPrices || {}) };
-      updated.futuresInitialMargins = { ...(optState.inspected.futuresInitialMargins || {}) };
-      updated.options = Array.isArray(optState.inspected.options) ? optState.inspected.options.map(option => ({...option})) : [];
-      updated.bookValue = Number(optState.inspected.bookValue) || 0;
       optState.loadedPortfolio = updated;
       optState.inspected = updated;
       resetStressResult();
@@ -1547,25 +1345,6 @@ function inspectSimulation(id, preserveVar=false, scrollToHoldings=true) {
       setStatus("Portfolio holdings updated. VaR will use the shares shown below.");
     });
   });
-
-  document.querySelectorAll(".opt-margin-input").forEach(input => {
-    input.addEventListener("change", event => {
-      const inspectedId = optState.inspected.id;
-      const asset = String(event.target.dataset.asset || "").toUpperCase();
-      const value = Math.max(0, Number(event.target.value) || 0);
-      optState.inspected.futuresInitialMargins = {
-        ...(optState.inspected.futuresInitialMargins || {}),
-        [asset]: value
-      };
-      if (optState.loadedPortfolio) {
-        optState.loadedPortfolio.futuresInitialMargins = { ...optState.inspected.futuresInitialMargins };
-      }
-      inspectSimulation(inspectedId);
-      setStatus("Initial futures margin updated. The value remains editable and is included when the portfolio is saved.");
-    });
-  });
-
-  renderOptimizationOptions(sim);
 
   document.getElementById("inspectFormula").textContent =
     `(${(sim.priceReturn*100).toFixed(6)}% + ${(sim.dividendYield*100).toFixed(6)}% − ${(optState.riskFree*100).toFixed(6)}%) ÷ ${(sim.volatility*100).toFixed(6)}% = ${sim.sharpe.toFixed(8)}`;
@@ -1969,18 +1748,18 @@ function downloadInspectedCsv() {
     ["Portfolio Volatility",sim.volatility],
     ["Sharpe Ratio",sim.sharpe],
     [],
-    ["Security","Weight","Local Price","Currency","USD FX","FX Date","USD Price","Target Value USD","Units","Agreed Price","Contracts","Contract Notional USD","Exposure USD","Current Value USD","EWMA Price Return","TTM Dividend Yield","Weighted Price Return","Weighted Dividend Yield","Variance Contribution"]
+    ["Security","Weight","Local Price","Currency","USD FX","FX Date","USD Price","Target Value USD","Shares","Equivalent Contracts","Rounded Contracts","Contract Notional USD","Actual Value USD","EWMA Price Return","TTM Dividend Yield","Weighted Price Return","Weighted Dividend Yield","Variance Contribution"]
   ];
   const allocation = shareAllocation(sim);
   optState.assets.forEach((asset,i) => {
     const w = sim.weights[i], er = Number(optState.ewma[asset] || 0), dy = Number(optState.dividends[asset] || 0);
     const a = allocation.rows[i];
     rows.push([asset,w,a.localPrice,a.currency,a.fxDisplay,a.fxDate,a.usdPrice,a.targetValue,
-      a.isFuture ? a.underlyingUnits : a.shares,
-      a.isFuture ? a.agreedPrice : "",
+      a.isFuture ? "" : a.shares,
+      a.isFuture ? a.equivalentContracts : "",
       a.isFuture ? a.roundedContracts : "",
       a.isFuture ? a.contractNotional : "",
-      a.actualValue,a.currentValue,er,dy,w*er,w*dy,sim.varianceContributions[i]]);
+      a.actualValue,er,dy,w*er,w*dy,sim.varianceContributions[i]]);
   });
   rows.push([]);
   rows.push(["Invested",allocation.invested]);

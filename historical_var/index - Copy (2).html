@@ -1,0 +1,1220 @@
+---
+layout: historical_var-template
+title: Historical VaR
+---
+<div class="text-section optimization-page">
+  <section class="optimization-section" aria-labelledby="portfolioSelectionHeading">
+  <h2 id="portfolioSelectionHeading" class="optimization-section-title">Portfolio Selection</h2>
+  <div class="optimization-controls">
+    <div class="optimization-card">
+      <label for="optPreset"><strong>Preset</strong></label>
+      <select id="optPreset"><option value="">Select a preset</option></select>
+    </div>
+
+    <div class="optimization-card">
+      <label for="optPortfolio"><strong>Saved portfolio</strong></label>
+      <select id="optPortfolio">
+        <option value="">Select a saved portfolio</option>
+      </select>
+      <div id="optPortfolioNote" class="opt-note">Saved portfolios from this browser appear here.</div>
+    </div>
+
+    <div class="optimization-card optimization-symbols-card">
+      <label for="optSymbols"><strong>Symbols</strong></label>
+      <textarea id="optSymbols" rows="2" spellcheck="false">NVDA, MSFT, GOOG, AMZN, META, AMD, AVGO, TSM, ORCL, PLTR</textarea>
+      <div class="opt-note">Maximum 20 securities. Yahoo symbols separated by commas or spaces.</div>
+    </div>
+  </div>
+
+  <div class="optimization-settings">
+    <label>Investment amount (USD)
+      <span>$</span>
+      <input id="optInvestmentAmount" type="number" min="1000" step="1000" value="100000">
+    </label>
+    <span id="optStatus" class="opt-status" role="status">Ready.</span>
+  </div>
+
+  <div id="portfolioHoldings" class="opt-panel inspector-panel" hidden>
+    <div class="inspector-header">
+      <div>
+        <div class="opt-panel-title">Portfolio Holdings</div>
+        <div class="opt-chart-note">Futures units, agreed price, initial margin and current gain/loss are shown separately. Initial-margin defaults are IBKR Canada/US overnight requirements in USD as of September 20, 2026 and remain editable.</div>
+      </div>
+      <div class="inspector-controls">
+        <button id="savePortfolio" type="button" disabled>Save Portfolio</button>
+      </div>
+    </div>
+
+    <div id="inspectSummary" class="inspect-summary"></div>
+
+    <div class="opt-table-wrap">
+      <table class="opt-table inspector-table">
+        <thead>
+          <tr>
+            <th>Security</th>
+            <th>Weight</th>
+            <th>Local Price</th>
+            <th>Ccy</th>
+            <th>USD FX</th>
+            <th>USD Price</th>
+            <th>Target $</th>
+            <th>Units</th>
+            <th>Agreed Price</th>
+            <th>Contracts</th>
+            <th>Initial Margin $</th>
+            <th>Exposure $</th>
+            <th>Current Value $</th>
+          </tr>
+        </thead>
+        <tbody id="inspectBody"></tbody>
+        <tfoot id="inspectFoot"></tfoot>
+      </table>
+    </div>
+
+    <p class="opt-chart-note">Historical VaR uses the equity and futures positions shown above. Equity options in saved portfolios are excluded.</p>
+  </div>
+  </section>
+
+  <section class="optimization-section risk-section" aria-labelledby="riskCalculationHeading">
+  <h2 id="riskCalculationHeading" class="optimization-section-title">Historical VaR</h2>
+  <p><strong>Historical Value at Risk (HVaR)</strong> estimates a portfolio’s loss threshold over a given time horizon. It applies past market moves to the current holdings, then ranks the hypothetical gains and losses from worst to best.</p>
+  <p>On RiskSnap, the <strong>one-day 99% HVaR</strong> is the <strong>third-worst daily profit or loss</strong> among the latest <strong>250 observations</strong>. A reading of <strong>−$12,000</strong> represents an estimated one-day loss threshold of $12,000 at the 99% confidence level. Larger losses are possible.</p>
+  <p><strong>Expected Shortfall</strong> is the average of the three worst daily outcomes in that same sample.</p>
+  <div class="var-run-controls">
+    <p class="optimization-section-note">Calculate Historical VaR and Expected Shortfall for the selected portfolio.</p>
+    <button id="calculateVar" type="button">Calculate VaR</button>
+  </div>
+  <div id="optVarPanel" class="opt-panel">
+    <div class="var-header">
+      <div>
+        <div class="opt-panel-title">Historical VaR and Expected Shortfall</div>
+        <div class="opt-chart-note">The selected portfolio’s fixed holdings are marked to market on each historical date. Daily P&amp;L is the current MTM minus the previous MTM. Observations are equally weighted and plotted chronologically. The calculation uses the latest 250 daily P&amp;L observations.</div>
+      </div>
+      <button id="downloadVarCsv" type="button" disabled>Download VaR CSV</button>
+    </div>
+    <div id="optVarSummary" class="inspect-summary"></div>
+    <div class="opt-chart-note">The solid red line is the 99% Historical VaR threshold. The dashed dark-red line is Expected Shortfall, the average of the worst 1% of observations. Red points are VaR breaches.</div>
+    <div id="optVarChart" class="opt-var-chart"></div>
+
+  </div>
+  </section>
+</div>
+
+<style>
+* { box-sizing:border-box; }
+h1 { color:white; text-align:center; background-color:#3A5FCD; }
+.optimization-page { background:#fff; color:#222; }
+.optimization-section {
+  border:1px solid #ccd5e5;
+  border-radius:8px;
+  padding:16px;
+  margin:0 0 20px;
+  background:#fff;
+}
+.optimization-section-title {
+  margin:0 0 14px;
+  padding:0 0 8px;
+  border-bottom:3px solid #3A5FCD;
+  color:#243f8f;
+  font-size:22px;
+  line-height:1.25;
+}
+.optimization-section-note { margin:0; color:#555; }
+.risk-section { background:#fbfcff; }
+.var-run-controls { display:flex; align-items:center; justify-content:space-between; gap:14px; flex-wrap:wrap; }
+.var-run-controls button {
+  cursor:pointer; border:1px solid #284ca8; border-radius:5px; background:#3A5FCD;
+  color:#fff; padding:8px 15px; font:inherit; font-weight:700;
+}
+.var-run-controls button:hover { background:#2f50b2; }
+.var-run-controls button:disabled { opacity:.55; cursor:default; }
+.var-portfolio-button {
+  border:0; background:none; color:#244fae; padding:0; font:inherit;
+  font-weight:700; text-decoration:underline; cursor:pointer;
+}
+.optimization-controls {
+  display:grid;
+  grid-template-columns:minmax(190px,.75fr) minmax(220px,.85fr) minmax(340px,1.4fr);
+  gap:12px;
+  margin-bottom:12px;
+}
+.optimization-card {
+  border:1px solid #dfe3ea;
+  border-radius:7px;
+  background:#fafbfe;
+  padding:11px;
+}
+.optimization-card label { display:block; margin-bottom:6px; }
+.optimization-card select,
+.optimization-card textarea {
+  width:100%;
+  border:1px solid #aaa;
+  border-radius:4px;
+  background:#fff;
+  padding:6px 7px;
+  font:inherit;
+}
+.optimization-card textarea { resize:vertical; min-height:58px; }
+.opt-note { margin-top:6px; color:#666; font-size:11px; line-height:1.3; }
+.optimization-settings {
+  display:flex;
+  align-items:end;
+  gap:10px;
+  flex-wrap:wrap;
+  margin:7px 0 10px;
+  padding:10px;
+  border:1px solid #ddd;
+  border-radius:7px;
+  background:#fff;
+}
+.optimization-settings label { display:flex; align-items:center; gap:5px; font-size:12px; font-weight:600; }
+.optimization-settings select,
+.optimization-settings input {
+  border:1px solid #aaa;
+  border-radius:4px;
+  padding:5px 6px;
+  font:inherit;
+}
+#optInvestmentAmount { width:105px; }
+#optRun,
+.opt-metric button,
+.inspector-controls button,
+#optRun:hover,
+.opt-metric button:hover,
+.inspector-controls button:hover,
+.opt-status { color:#555; font-size:12px; min-width:180px; }
+.opt-panel {
+  margin:14px 0;
+  border:1px solid #ddd;
+  border-radius:8px;
+  background:#fff;
+  padding:11px 12px;
+}
+.opt-panel-title { font-size:17px; font-weight:700; color:#222; }
+.opt-chart-note { margin:2px 0 7px; color:#666; font-size:11px; }
+.opt-axis { stroke:#999; stroke-width:1; }
+.opt-grid { stroke:#e9e9e9; stroke-width:1; }
+.opt-axis-label { fill:#555; font-size:10px; }
+.opt-table-wrap { overflow-x:auto; }
+.opt-table { width:100%; border-collapse:collapse; font-size:12px; }
+.opt-table th, .opt-table td {
+  padding:6px 8px;
+  border-bottom:1px solid #e6e6e6;
+  text-align:right;
+  white-space:nowrap;
+}
+.opt-table th { background:#f4f6fa; font-weight:700; }
+.opt-table th:first-child, .opt-table td:first-child { text-align:left; }
+.opt-table tfoot td { font-weight:700; border-top:2px solid #999; }
+.opt-contract-input,
+.opt-futures-units-input,
+.opt-margin-input,
+.opt-share-input {
+  width:72px;
+  padding:3px 5px;
+  border:1px solid #aaa;
+  border-radius:4px;
+  text-align:right;
+  font:inherit;
+}
+.opt-margin-input { width:92px; }
+.inspector-header {
+  display:flex;
+  justify-content:space-between;
+  gap:12px;
+  align-items:flex-start;
+  flex-wrap:wrap;
+}
+.inspector-controls {
+  display:flex;
+  gap:6px;
+  align-items:center;
+  flex-wrap:wrap;
+  font-size:12px;
+}
+.inspect-summary {
+  display:flex;
+  gap:18px;
+  flex-wrap:wrap;
+  margin:9px 0;
+  padding:7px 9px;
+  background:#f6f8fc;
+  border-radius:5px;
+  font-size:12px;
+}
+.inspect-summary strong { color:#244b9b; }
+.var-header { display:flex; justify-content:space-between; gap:12px; align-items:flex-start; flex-wrap:wrap; }
+.var-header button { cursor:pointer; border:1px solid #999; border-radius:4px; background:#fff; padding:5px 9px; }
+.var-header button:hover { background:#f0f4ff; border-color:#7188c7; }
+.var-header button:disabled { opacity:.55; cursor:default; }
+.opt-var-chart { width:100%; min-height:330px; overflow:hidden; }
+.opt-var-chart svg { display:block; width:100%; height:auto; background:#fff; }
+.var-series { fill:none; stroke:#145da0; stroke-width:1.25; }
+.var-zero { stroke:#777; stroke-width:1; }
+.var-threshold { stroke:#d7191c; stroke-width:2; }
+.var-es { stroke:#7f0000; stroke-width:1.7; stroke-dasharray:7 5; }
+.var-breach { fill:#d7191c; stroke:#fff; stroke-width:.6; }
+.var-hover-point { fill:transparent; stroke:none; cursor:crosshair; }
+@media(max-width:980px) {
+  .optimization-controls { grid-template-columns:1fr; }
+}
+@media(max-width:600px) {
+}
+</style>
+
+<script>
+const OPT_LATEST_PRICES_ENDPOINT = "https://surface-203178530029.northamerica-northeast2.run.app/latest_prices";
+const OPT_FX_HISTORY_ENDPOINT = "https://surface-203178530029.northamerica-northeast2.run.app/fx_history";
+const OPT_PORTFOLIOS_KEY = "RiskSnapSavedPortfolios";
+const OPT_MAX_ASSETS = 20;
+const OPT_CONFIG_ENDPOINT = "https://surface-203178530029.northamerica-northeast2.run.app/risksnap_config";
+const OPT_STRESS_ENDPOINT = "https://surface-203178530029.northamerica-northeast2.run.app/stress_history";
+let OPT_PRESETS = {};
+
+const OPT_FUTURES = {
+  // IBKR Canada resident / US futures overnight initial margin, USD,
+  // retrieved September 20, 2026. Long and short requirements can differ.
+  "MGC=F": {multiplier:10, unit:"troy oz", marginLong:4145.34, marginShort:4205.34},
+  "SIL=F": {multiplier:1000, unit:"troy oz", marginLong:13677.78, marginShort:12877.78},
+  "CL=F":  {multiplier:1000, unit:"barrels", marginLong:19459.21, marginShort:19519.21},
+  "ZC=F":  {multiplier:5000, unit:"bushels", marginLong:2079.61, marginShort:2279.61},
+  "ZS=F":  {multiplier:5000, unit:"bushels", marginLong:4717.76, marginShort:5667.76},
+  "KE=F":  {multiplier:5000, unit:"bushels", marginLong:4223.88, marginShort:4961.38},
+  "NG=F":  {multiplier:10000, unit:"MMBtu", marginLong:6554.71, marginShort:6284.71},
+  "HG=F":  {multiplier:25000, unit:"lb", marginLong:25180.625, marginShort:24780.625},
+  "LE=F":  {multiplier:40000, unit:"lb", marginLong:6462.70, marginShort:6442.70},
+  "GF=F":  {multiplier:50000, unit:"lb", marginLong:13313.42, marginShort:13600.92},
+  "KC=F":  {multiplier:37500, unit:"lb", marginLong:18020.71, marginShort:18020.71},
+  "CC=F":  {multiplier:10, unit:"metric tonnes", marginLong:12288.79, marginShort:12288.79},
+  "CT=F":  {multiplier:50000, unit:"lb", marginLong:3775.63, marginShort:3775.63},
+  "SB=F":  {multiplier:112000, unit:"lb", marginLong:2124.86, marginShort:2124.86},
+  "OJ=F":  {multiplier:15000, unit:"lb", marginLong:7576.29, marginShort:7576.29},
+  "LBS=F": {multiplier:27500, unit:"board ft", marginLong:2570.82, marginShort:2777.07}
+};
+
+function futureSpec(asset) {
+  return OPT_FUTURES[String(asset || "").trim().toUpperCase()] || null;
+}
+
+// RiskSnap's history endpoints already return futures in normalized dollar
+// quote units, including grain futures in dollars per bushel.
+async function loadOptimizationConfig() {
+  const response = await fetch(OPT_CONFIG_ENDPOINT);
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error || response.statusText);
+  OPT_PRESETS = data.portfolio_presets || {};
+  const labels = data.preset_labels || {};
+  const keys = (data.preset_surfaces || {}).optimization || Object.keys(OPT_PRESETS);
+  const select = document.getElementById("optPreset");
+  select.innerHTML = '<option value="">Select a preset</option>';
+  keys.filter(key => OPT_PRESETS[key]).forEach(key => {
+    const option = document.createElement("option");
+    option.value = key;
+    option.textContent = labels[key] || key;
+    select.appendChild(option);
+  });
+}
+
+let optState = {
+  assets: [],
+  prices: {},
+  usdPrices: {},
+  currencies: {},
+  fxToUsd: {},
+  investmentAmount: 100000,
+  asOf: "",
+  loadedPortfolio: null,
+  inspected: null,
+  roundedContracts: {},
+  varResult: null,
+};
+let holdingsRefreshTimer = null;
+let holdingsRevision = 0;
+
+function parseSymbols(raw) {
+  const seen = new Set();
+  return String(raw || "")
+    .split(/[\s,;]+/)
+    .map(s => s.trim().toUpperCase())
+    .filter(s => s && !seen.has(s) && (seen.add(s), true))
+    .slice(0, OPT_MAX_ASSETS);
+}
+
+function readSavedPortfolios() {
+  try {
+    const raw = localStorage.getItem(OPT_PORTFOLIOS_KEY);
+    const parsed = raw ? JSON.parse(raw) : {};
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+  } catch (err) {
+    return {};
+  }
+}
+
+function symbolsFromPortfolio(name) {
+  const saved = readSavedPortfolios()[name];
+  if (!saved) return [];
+  const shares = saved.shares || {};
+  const listed = Array.isArray(saved.securities) ? saved.securities : Object.keys(shares);
+  return listed
+    .map(s => String(s || "").trim().toUpperCase())
+    .filter(symbol => symbol && (Object.keys(shares).length === 0 || Number(shares[symbol]) > 0))
+    .slice(0, OPT_MAX_ASSETS);
+}
+
+function selectedLoadedSource() {
+  const savedName = document.getElementById("optPortfolio").value;
+  if (savedName) return {type:"saved", name:savedName};
+  const presetKey = document.getElementById("optPreset").value;
+  if (presetKey) {
+    const option = document.getElementById("optPreset").selectedOptions[0];
+    return {type:"preset", name:(option && option.textContent) || presetKey};
+  }
+  return null;
+}
+
+function refreshPortfolioSelector() {
+  const select = document.getElementById("optPortfolio");
+  const names = Object.keys(readSavedPortfolios()).sort((a,b) => a.localeCompare(b));
+  select.innerHTML = '<option value="">Select a saved portfolio</option>';
+  names.forEach(name => {
+    const option = document.createElement("option");
+    option.value = name;
+    option.textContent = name;
+    select.appendChild(option);
+  });
+  document.getElementById("optPortfolioNote").textContent = names.length
+    ? `${names.length} saved portfolio${names.length === 1 ? "" : "s"} found in this browser.`
+    : "No saved portfolios found in this browser.";
+}
+
+function setStatus(message) {
+  document.getElementById("optStatus").textContent = message || "";
+}
+
+function fmtPct(value, digits=2) {
+  return Number.isFinite(Number(value)) ? `${(Number(value)*100).toFixed(digits)}%` : "N/A";
+}
+
+function escapeHtml(value) {
+  return String(value == null ? "" : value)
+    .replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")
+    .replace(/"/g,"&quot;").replace(/'/g,"&#039;");
+}
+
+function parseLatestSecurityData(data, assets) {
+  const prices = {};
+  const currencies = {};
+  const source = data && data.prices;
+
+  if (source && typeof source === "object" && !Array.isArray(source)) {
+    Object.entries(source).forEach(([asset, raw]) => {
+      const symbol = String(asset).trim().toUpperCase();
+      const value = Number(raw && typeof raw === "object"
+        ? (raw.price ?? raw.regularMarketPrice)
+        : raw);
+      const currency = raw && typeof raw === "object"
+        ? String(raw.currency || raw.financialCurrency || "").trim().toUpperCase()
+        : "";
+      if (Number.isFinite(value) && value > 0) prices[symbol] = value;
+      if (currency) currencies[symbol] = currency;
+    });
+  }
+
+  // Some versions of latest_prices expose metadata separately.
+  const metadataSources = [
+    data && data.metadata,
+    data && data.meta,
+    data && data.quote_metadata,
+    data && data.fundamentals
+  ].filter(x => x && typeof x === "object");
+
+  metadataSources.forEach(meta => {
+    Object.entries(meta).forEach(([asset, raw]) => {
+      const symbol = String(asset).trim().toUpperCase();
+      if (!raw || typeof raw !== "object") return;
+      const price = Number(raw.price ?? raw.regularMarketPrice);
+      const currency = String(raw.currency || raw.financialCurrency || "").trim().toUpperCase();
+      if (!prices[symbol] && Number.isFinite(price) && price > 0) prices[symbol] = price;
+      if (!currencies[symbol] && currency) currencies[symbol] = currency;
+    });
+  });
+
+  const topCurrencies = data && data.currencies && typeof data.currencies === "object" ? data.currencies : {};
+  const usdPrices = data && data.usd_prices && typeof data.usd_prices === "object" ? data.usd_prices : {};
+  const fxPairs = data && data.fx_pairs && typeof data.fx_pairs === "object" ? data.fx_pairs : {};
+  const fxRates = data && data.fx_rates && typeof data.fx_rates === "object" ? data.fx_rates : {};
+
+  (assets || []).forEach(asset => {
+    const ccy = topCurrencies[asset];
+    if (ccy) currencies[asset] = String(ccy);
+    if (!currencies[asset]) currencies[asset] = "USD";
+  });
+
+  return {prices, currencies, usdPrices, fxPairs, fxRates};
+}
+
+function normalizeFxRows(data) {
+  // Support both the older row-based FX payload and the current RiskSnap
+  // /fx_history payload, which returns {series:[{pair, ticker, dates, rates}, ...]}.
+  const rows = Array.isArray(data?.rows) ? data.rows : (Array.isArray(data) ? data : []);
+  const normalized = rows.map(row => ({
+    date: String(row.Date || row.date || "").slice(0,10),
+    row
+  })).filter(x => x.date);
+
+  if (Array.isArray(data?.series)) {
+    data.series.forEach(item => {
+      const dates = item?.dates || [];
+      const rates = item?.rates || [];
+      const keys = [item?.pair, item?.label, item?.ticker].filter(Boolean);
+      for (let i = 0; i < Math.min(dates.length, rates.length); i++) {
+        const date = String(dates[i] || "").slice(0,10);
+        const value = Number(rates[i]);
+        if (!date || !Number.isFinite(value) || value <= 0) continue;
+        const row = {};
+        keys.forEach(k => { row[k] = value; });
+        normalized.push({date, row});
+      }
+    });
+  }
+
+  return normalized.sort((a,b) => a.date.localeCompare(b.date));
+}
+
+function pickLatestFxValue(rows, keys, asOf) {
+  const target = String(asOf || "").slice(0,10);
+  let best = null;
+  rows.forEach(item => {
+    if (target && item.date > target) return;
+    for (const key of keys) {
+      const raw = item.row[key];
+      const value = Number(raw);
+      if (Number.isFinite(value) && value > 0) {
+        if (!best || item.date > best.date) best = {date:item.date,value};
+        break;
+      }
+    }
+  });
+  return best;
+}
+
+async function loadCurrencyToUsd(currency, asOf) {
+  const ccy = String(currency || "USD").toUpperCase();
+  if (ccy === "USD") return {rate:1,displayRate:1,date:asOf || "",source:"USD"};
+
+  // Existing RiskSnap FX endpoint is tried first using its normal history interface.
+  // It may return one or several FX columns depending on the backend version.
+  // Request only the needed pair when RiskSnap uses USD/local convention.
+  // For SAR this asks specifically for USDSAR, whose Yahoo ticker is SAR=X.
+  const inversePair = `USD${ccy}`;
+  const directPair = `${ccy}USD`;
+  const preferredPair = ["JPY","CAD","CHF","SAR","KRW","HKD","CNY","BRL","SEK","DKK"].includes(ccy) ? inversePair : directPair;
+  const response = await fetch(`${OPT_FX_HISTORY_ENDPOINT}?period=1y&pair=${encodeURIComponent(preferredPair)}`);
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error || data.message || response.statusText);
+  const rows = normalizeFxRows(data);
+
+  // Convention handling:
+  // USDJPY / USDCAD / USDCHF / USDSAR / USDKRW / USDHKD / USDCNY / USDBRL / USDSEK / USDDKK
+  // = local currency per USD -> invert.
+  // EURUSD / GBPUSD / AUDUSD / NZDUSD = USD per local currency -> use directly.
+  const direct = pickLatestFxValue(rows,
+    [`${ccy}USD`, `${ccy}/USD`, `${ccy}=X`], asOf);
+  if (direct) {
+    const quote4 = Math.round(direct.value * 10000) / 10000;
+    return {rate:quote4,displayRate:quote4,date:direct.date,source:`${ccy}USD`};
+  }
+
+  const inverse = pickLatestFxValue(rows,
+    [`USD${ccy}`, `USD/${ccy}`, `USD${ccy}=X`], asOf);
+  if (inverse) {
+    // Keep the market quote itself to 4 decimals for both verification and calculation.
+    // Example: USDSAR 3.641497 -> 3.6415; SAR->USD conversion uses 1 / 3.6415.
+    const quote4 = Math.round(inverse.value * 10000) / 10000;
+    return {rate:1/quote4,displayRate:quote4,date:inverse.date,source:`USD${ccy}`};
+  }
+
+  // SAR is effectively pegged near 3.75 SAR per USD, but do not silently hard-code
+  // a trading conversion. If RiskSnap does not provide USDSAR, report it as unavailable.
+  throw new Error(`No ${ccy}/USD conversion was returned by RiskSnap FX history.`);
+}
+
+async function loadFxMap(currencies, asOf) {
+  const unique = [...new Set(Object.values(currencies).map(x => String(x || "USD").toUpperCase()))];
+  const result = {USD:{rate:1,displayRate:1,date:asOf || "",source:"USD"}};
+  await Promise.all(unique.filter(ccy => ccy !== "USD").map(async ccy => {
+    try {
+      result[ccy] = await loadCurrencyToUsd(ccy, asOf);
+    } catch (err) {
+      console.warn(`FX conversion unavailable for ${ccy}:`, err);
+      result[ccy] = {rate:NaN,displayRate:NaN,date:"",source:"Unavailable"};
+    }
+  }));
+  return result;
+}
+
+function fmtMoney(value, digits=2) {
+  const n = Number(value);
+  return Number.isFinite(n)
+    ? `$${n.toLocaleString(undefined,{minimumFractionDigits:digits,maximumFractionDigits:digits})}`
+    : "N/A";
+}
+
+function shareAllocation(sim) {
+  const amount = Math.max(0, Number(sim.investmentAmount ?? optState.investmentAmount) || 0);
+  const rows = optState.assets.map((asset,i) => {
+    const spec = futureSpec(asset);
+    const isFuture = !!spec;
+    const localPrice = Number(optState.prices[asset]);
+
+    // RiskSnap's commodity history is already normalized into USD quote units
+    // (for example ZC=F is dollars/bushel, not Yahoo's USX cents quote).
+    const rawCurrency = String(optState.currencies[asset] || "USD").toUpperCase();
+    const currency = isFuture ? "USD" : rawCurrency;
+
+    const fxInfo = isFuture
+      ? {rate:1,displayRate:1,date:optState.asOf || "",source:"USD normalized futures quote"}
+      : (optState.fxToUsd[currency] || {rate:NaN,displayRate:NaN,date:"",source:"Unavailable"});
+
+    const fxToUsd = Number(fxInfo.rate);
+    const fxDisplay = Number(fxInfo.displayRate);
+    const backendUsdPrice = Number(optState.usdPrices[asset]);
+
+    const usdPrice = isFuture
+      ? localPrice
+      : (Number.isFinite(backendUsdPrice) && backendUsdPrice > 0
+          ? backendUsdPrice
+          : (Number.isFinite(localPrice) && Number.isFinite(fxToUsd) ? localPrice * fxToUsd : NaN));
+
+    const loadedQuantity = Number(sim.loadedQuantities && sim.loadedQuantities[asset]);
+    const hasLoadedQuantity = Number.isFinite(loadedQuantity);
+    const targetValue = amount * sim.weights[i];
+
+    if (isFuture) {
+      const contractNotional = Number.isFinite(usdPrice) && usdPrice > 0
+        ? usdPrice * spec.multiplier
+        : NaN;
+      const equivalentContracts = hasLoadedQuantity
+        ? loadedQuantity
+        : (Number.isFinite(contractNotional) && contractNotional > 0 ? targetValue / contractNotional : NaN);
+
+      const overrideKey = `${sim.id}|${asset}`;
+      const override = Number(optState.roundedContracts[overrideKey]);
+      const roundedContracts = hasLoadedQuantity
+        ? loadedQuantity
+        : (Number.isFinite(override)
+            ? Math.max(0, Math.trunc(override))
+            : (Number.isFinite(equivalentContracts) ? Math.max(0, Math.round(equivalentContracts)) : 0));
+
+      const actualValue = roundedContracts * (Number.isFinite(contractNotional) ? contractNotional : 0);
+      const agreedPrice = Number(sim.futuresAgreedPrices && sim.futuresAgreedPrices[asset]);
+      const currentValue = Number.isFinite(agreedPrice) && agreedPrice > 0 && Number.isFinite(localPrice)
+        ? (localPrice - agreedPrice) * roundedContracts * spec.multiplier
+        : NaN;
+      const underlyingUnits = roundedContracts * spec.multiplier;
+      const defaultMarginPerContract = roundedContracts < 0 ? spec.marginShort : spec.marginLong;
+      const defaultInitialMargin = Math.abs(roundedContracts) * defaultMarginPerContract;
+      const savedInitialMargin = Number(sim.futuresInitialMargins && sim.futuresInitialMargins[asset]);
+      const initialMargin = Number.isFinite(savedInitialMargin) && savedInitialMargin >= 0
+        ? savedInitialMargin
+        : defaultInitialMargin;
+
+      return {
+        asset,isFuture,spec,localPrice,currency,fxToUsd,fxDisplay,
+        fxDate:fxInfo.date,fxSource:fxInfo.source,usdPrice,targetValue,
+        shares:null,equivalentContracts,roundedContracts,underlyingUnits,agreedPrice,contractNotional,
+        actualValue,currentValue,initialMargin,defaultMarginPerContract
+      };
+    }
+
+    const shares = hasLoadedQuantity
+      ? loadedQuantity
+      : (Number.isFinite(usdPrice) && usdPrice > 0 ? Math.floor(targetValue / usdPrice) : 0);
+    const actualValue = shares * (Number.isFinite(usdPrice) ? usdPrice : 0);
+
+    return {
+      asset,isFuture,spec:null,localPrice,currency,fxToUsd,fxDisplay,
+      fxDate:fxInfo.date,fxSource:fxInfo.source,usdPrice,targetValue,
+      shares,equivalentContracts:null,roundedContracts:null,underlyingUnits:null,agreedPrice:null,
+      contractNotional:null,actualValue,currentValue:actualValue,initialMargin:0,defaultMarginPerContract:0
+    };
+  });
+
+  const invested = rows.reduce((sum,row) => sum + row.actualValue,0);
+  const currentValue = rows.reduce((sum,row) => sum + (Number.isFinite(row.currentValue) ? row.currentValue : 0),0);
+  const initialMargin = rows.reduce((sum,row) => sum + (Number.isFinite(row.initialMargin) ? row.initialMargin : 0),0);
+  return {rows,invested,currentValue,initialMargin,cash:amount-invested};
+}
+
+function buildLoadedPortfolio(source) {
+  if (!source || !optState.assets.length) return null;
+
+  if (source.type === "preset") {
+    const sim = {id:"loaded", weights:Array(optState.assets.length).fill(1/optState.assets.length)};
+    sim.label = `${source.name} (equal weight)`;
+    sim.sourceType = "preset";
+    sim.investmentAmount = optState.investmentAmount;
+    return sim;
+  }
+
+  const saved = readSavedPortfolios()[source.name];
+  const quantities = saved && saved.shares && typeof saved.shares === "object" ? saved.shares : {};
+  const values = optState.assets.map(asset => {
+    const rawQuantity = Number(quantities[asset]) || 0;
+    const quantity = futureSpec(asset) ? rawQuantity : Math.max(0, rawQuantity);
+    const usdPrice = Number(optState.usdPrices[asset]);
+    const localPrice = Number(optState.prices[asset]);
+    const price = Number.isFinite(usdPrice) && usdPrice > 0 ? usdPrice : localPrice;
+    const spec = futureSpec(asset);
+    return quantity * (Number.isFinite(price) ? price : 0) * (spec ? spec.multiplier : 1);
+  });
+  const total = values.reduce((sum,value) => sum+value,0);
+  if (!(total > 0)) return null;
+  const sim = {id:"loaded", weights:values.map(value => value/total)};
+  sim.label = source.name;
+  sim.sourceType = "saved";
+  sim.loadedQuantities = Object.fromEntries(optState.assets.map(asset => [asset,
+    futureSpec(asset) ? (Number(quantities[asset]) || 0) : Math.max(0,Number(quantities[asset]) || 0)
+  ]));
+  sim.futuresAgreedPrices = { ...(saved.futuresAgreedPrices || {}) };
+  sim.futuresInitialMargins = { ...(saved.futuresInitialMargins || {}) };
+  sim.options = Array.isArray(saved.options) ? saved.options.map(option => ({ ...option, multiplier:100 })) : [];
+  sim.bookValue = Math.max(0, Number(saved.bookValue) || 0);
+  sim.investmentAmount = total;
+  return sim;
+}
+
+function portfolioFromQuantities(quantities, label="Current holdings") {
+  const values = optState.assets.map(asset => {
+    const rawQuantity = Number(quantities?.[asset]) || 0;
+    const quantity = futureSpec(asset) ? rawQuantity : Math.max(0, rawQuantity);
+    const usdPrice = Number(optState.usdPrices[asset]);
+    const localPrice = Number(optState.prices[asset]);
+    const price = Number.isFinite(usdPrice) && usdPrice > 0 ? usdPrice : localPrice;
+    const spec = futureSpec(asset);
+    return quantity * (Number.isFinite(price) ? price : 0) * (spec ? spec.multiplier : 1);
+  });
+  const total = values.reduce((sum,value) => sum+value,0);
+  if (!(total > 0)) return null;
+  const sim = {id:"loaded", weights:values.map(value => value/total)};
+  sim.label = label;
+  sim.sourceType = "holdings";
+  sim.loadedQuantities = Object.fromEntries(optState.assets.map(asset => [asset,
+    futureSpec(asset) ? (Number(quantities?.[asset]) || 0) : Math.max(0,Number(quantities?.[asset]) || 0)
+  ]));
+  sim.investmentAmount = total;
+  return sim;
+}
+
+function scheduleHoldingsRefresh(delay=350) {
+  clearTimeout(holdingsRefreshTimer);
+  holdingsRevision++;
+  document.getElementById("portfolioHoldings").hidden = true;
+  holdingsRefreshTimer = setTimeout(loadPortfolioHoldings, delay);
+}
+
+function saveCurrentPortfolio() {
+  const sim = optState.inspected;
+  if (!sim || !optState.assets.length) return;
+  const invalidOption = (Array.isArray(sim.options) ? sim.options : []).find(option =>
+    !option.underlying || !option.tradeDate || !option.expiry || option.expiry < option.tradeDate ||
+    !(Number(option.strike) > 0) || Math.trunc(Number(option.contracts) || 0) === 0
+  );
+  if (invalidOption) {
+    setStatus("Complete every option's dates, strike and non-zero contracts before saving.");
+    return;
+  }
+  const allocation = shareAllocation(sim);
+  const suggested = sim.sourceType === "saved" ? sim.label : "";
+  const name = window.prompt("Portfolio name", suggested || "My Portfolio");
+  if (!name || !name.trim()) return;
+  const cleanName = name.trim();
+  const portfolios = readSavedPortfolios();
+  if (portfolios[cleanName] && cleanName !== suggested && !window.confirm(`Replace saved portfolio “${cleanName}”?`)) return;
+  portfolios[cleanName] = {
+    securities: allocation.rows.map(row => row.asset),
+    shares: Object.fromEntries(allocation.rows.map(row => [row.asset,row.isFuture ? row.roundedContracts : row.shares])),
+    futuresAgreedPrices: Object.fromEntries(allocation.rows
+      .filter(row => row.isFuture && Number.isFinite(row.agreedPrice) && row.agreedPrice > 0)
+      .map(row => [row.asset,row.agreedPrice])),
+    futuresInitialMargins: Object.fromEntries(allocation.rows
+      .filter(row => row.isFuture && Number.isFinite(row.initialMargin) && row.initialMargin >= 0)
+      .map(row => [row.asset,row.initialMargin])),
+    options: Array.isArray(sim.options) ? sim.options.map(option => ({
+      underlying: String(option.underlying || "").trim().toUpperCase(),
+      tradeDate: String(option.tradeDate || ""),
+      expiry: String(option.expiry || ""),
+      strike: Number(option.strike) || 0,
+      optionType: option.optionType === "put" ? "put" : "call",
+      contracts: Math.trunc(Number(option.contracts) || 0),
+      multiplier:100
+    })) : [],
+    bookValue: Math.max(0, Number(sim.bookValue) || 0),
+    investmentAmount: allocation.invested,
+    savedAt: new Date().toISOString()
+  };
+  localStorage.setItem(OPT_PORTFOLIOS_KEY, JSON.stringify(portfolios));
+  refreshPortfolioSelector();
+  document.getElementById("optPreset").value = "";
+  document.getElementById("optPortfolio").value = cleanName;
+  sim.label = cleanName;
+  sim.sourceType = "saved";
+  setStatus(`Saved portfolio: ${cleanName}.`);
+  renderHoldings(true);
+}
+
+function renderHoldings(preserveVar=false, scrollToHoldings=true) {
+  const sim = optState.loadedPortfolio;
+  if (!sim) return;
+  optState.inspected = sim;
+  if (!preserveVar) {
+    clearVarResult();
+  }
+  document.getElementById("portfolioHoldings").hidden = false;
+  document.getElementById("savePortfolio").disabled = false;
+  document.getElementById("inspectSummary").innerHTML = `
+    <span><strong>Portfolio:</strong> ${escapeHtml(sim.label)}</span>
+    <span><strong>${sim.sourceType === "saved" ? "Futures exposure plus equity value" : "Investment"}:</strong> ${fmtMoney(sim.investmentAmount ?? optState.investmentAmount,0)}</span>
+  `;
+
+  const allocation = shareAllocation(sim);
+  document.getElementById("inspectBody").innerHTML = optState.assets.map((asset,i) => {
+    const w = sim.weights[i];
+    const a = allocation.rows[i];
+    return `<tr>
+      <td>${escapeHtml(asset)}</td>
+      <td>${fmtPct(w,6)}</td>
+      <td>${Number.isFinite(a.localPrice) ? a.localPrice.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:4}) : "N/A"}</td>
+      <td>${escapeHtml(a.currency)}</td>
+      <td title="${escapeHtml(a.fxSource)} ${escapeHtml(a.fxDate)}">${Number.isFinite(a.fxDisplay) ? a.fxDisplay.toFixed(4) : "N/A"}</td>
+      <td>${fmtMoney(a.usdPrice)}</td>
+      <td>${fmtMoney(a.targetValue)}</td>
+      <td>${a.isFuture
+        ? `<input class="opt-futures-units-input" type="number" step="${a.spec.multiplier}" data-asset="${escapeHtml(asset)}" value="${a.underlyingUnits}"><div class="opt-unit-note">${escapeHtml(a.spec.unit)}</div>`
+        : `<input class="opt-share-input" type="number" min="0" step="1" data-asset="${escapeHtml(asset)}" value="${a.shares}">`}</td>
+      <td>${a.isFuture && Number.isFinite(a.agreedPrice) && a.agreedPrice > 0 ? a.agreedPrice.toLocaleString(undefined,{maximumFractionDigits:5}) : "—"}</td>
+      <td title="${a.isFuture ? `Contract notional ${fmtMoney(a.contractNotional)} (${a.spec.multiplier.toLocaleString()} ${a.spec.unit})` : ""}">
+        ${a.isFuture && Number.isFinite(a.roundedContracts) ? a.roundedContracts.toFixed(4) : "—"}
+      </td>
+      <td>${a.isFuture
+        ? `<input class="opt-margin-input" type="number" min="0" step="0.01" data-asset="${escapeHtml(asset)}" value="${Number(a.initialMargin).toFixed(2)}" title="IBKR default ${fmtMoney(a.defaultMarginPerContract)} per contract; editable">`
+        : "—"}</td>
+      <td>${fmtMoney(a.actualValue)}</td>
+      <td>${a.isFuture ? (Number.isFinite(a.currentValue) ? fmtMoney(a.currentValue) : "Enter agreed price in Portfolio Analytics") : fmtMoney(a.currentValue)}</td>
+    </tr>`;
+  }).join("");
+
+  document.getElementById("inspectFoot").innerHTML = `
+    <tr>
+      <td>Total</td>
+      <td>${fmtPct(sim.weights.reduce((a,b)=>a+b,0),6)}</td>
+      <td></td><td></td><td></td><td></td>
+      <td>${fmtMoney(sim.investmentAmount ?? optState.investmentAmount)}</td>
+      <td></td><td></td><td></td><td>${fmtMoney(allocation.initialMargin)}</td>
+      <td>${fmtMoney(allocation.invested)}</td>
+      <td>${fmtMoney(allocation.currentValue)}</td>
+    </tr>
+    <tr>
+      <td>Cash / (over-allocation)</td>
+      <td colspan="10"></td>
+      <td>${fmtMoney(allocation.cash)}</td>
+      <td></td>
+    </tr>`;
+
+  document.querySelectorAll(".opt-futures-units-input").forEach(input => {
+    input.addEventListener("change", event => {
+      const asset = String(event.target.dataset.asset || "").toUpperCase();
+      const currentAllocation = shareAllocation(optState.inspected);
+      const quantities = Object.fromEntries(currentAllocation.rows.map(row => [
+        row.asset,
+        row.asset === asset ? (Number(event.target.value) || 0) / row.spec.multiplier : (row.isFuture ? row.roundedContracts : row.shares)
+      ]));
+      const updated = portfolioFromQuantities(quantities, optState.inspected.label || "Current holdings");
+      if (!updated) return;
+      updated.futuresAgreedPrices = { ...(optState.inspected.futuresAgreedPrices || {}) };
+      updated.futuresInitialMargins = { ...(optState.inspected.futuresInitialMargins || {}) };
+      updated.options = Array.isArray(optState.inspected.options) ? optState.inspected.options.map(option => ({...option})) : [];
+      updated.bookValue = Number(optState.inspected.bookValue) || 0;
+      optState.loadedPortfolio = updated;
+      optState.inspected = updated;
+
+      renderHoldings();
+      setStatus("Portfolio holdings updated. Futures risk continues to use signed exposure.");
+    });
+  });
+
+  document.querySelectorAll(".opt-share-input").forEach(input => {
+    input.addEventListener("change", event => {
+      const asset = event.target.dataset.asset;
+      const currentAllocation = shareAllocation(optState.inspected);
+      const quantities = Object.fromEntries(currentAllocation.rows.map(row => [
+        row.asset,
+        row.asset === asset ? Math.max(0,Math.floor(Number(event.target.value) || 0)) : (row.isFuture ? row.roundedContracts : row.shares)
+      ]));
+      const updated = portfolioFromQuantities(quantities, optState.inspected.label || "Current holdings");
+      if (!updated) return;
+      updated.futuresAgreedPrices = { ...(optState.inspected.futuresAgreedPrices || {}) };
+      updated.futuresInitialMargins = { ...(optState.inspected.futuresInitialMargins || {}) };
+      updated.options = Array.isArray(optState.inspected.options) ? optState.inspected.options.map(option => ({...option})) : [];
+      updated.bookValue = Number(optState.inspected.bookValue) || 0;
+      optState.loadedPortfolio = updated;
+      optState.inspected = updated;
+
+      renderHoldings();
+      setStatus("Portfolio holdings updated. VaR will use the shares shown below.");
+    });
+  });
+
+  document.querySelectorAll(".opt-margin-input").forEach(input => {
+    input.addEventListener("change", event => {
+      const asset = String(event.target.dataset.asset || "").toUpperCase();
+      const value = Math.max(0, Number(event.target.value) || 0);
+      optState.inspected.futuresInitialMargins = {
+        ...(optState.inspected.futuresInitialMargins || {}),
+        [asset]: value
+      };
+      if (optState.loadedPortfolio) {
+        optState.loadedPortfolio.futuresInitialMargins = { ...optState.inspected.futuresInitialMargins };
+      }
+      renderHoldings();
+      setStatus("Initial futures margin updated. The value remains editable and is included when the portfolio is saved.");
+    });
+  });
+
+  if (scrollToHoldings) document.getElementById("portfolioHoldings").scrollIntoView({behavior:"smooth",block:"start"});
+}
+
+function renderHistoricalVar(sim,result) {
+  const panel = document.getElementById("optVarPanel");
+  const host = document.getElementById("optVarChart");
+  optState.varResult = result;
+  panel.hidden = false;
+  document.getElementById("downloadVarCsv").disabled = !result.values.length;
+
+  if (!result.values.length) {
+    document.getElementById("optVarSummary").innerHTML = "<span>No common daily return history was available for this portfolio.</span>";
+    host.innerHTML = "";
+    return;
+  }
+
+  const first = result.values[0].date;
+  const last = result.values[result.values.length-1].date;
+  document.getElementById("optVarSummary").innerHTML = `
+    <span><strong>Portfolio:</strong> <button id="viewVarPortfolio" class="var-portfolio-button" type="button">${escapeHtml(sim.label)}</button></span>
+    <span><strong>Period:</strong> ${escapeHtml(first)} to ${escapeHtml(last)}</span>
+    <span><strong>Observations:</strong> ${result.values.length}</span>
+    <span><strong>99% HVaR:</strong> ${fmtMoney(result.varPnl)}</span>
+    <span><strong>Expected Shortfall:</strong> ${fmtMoney(result.esPnl)}</span>
+    <span><strong>Tail observations:</strong> ${result.tailCount}</span>`;
+  const viewButton = document.getElementById("viewVarPortfolio");
+  if (viewButton) viewButton.addEventListener("click", () => renderHoldings(true));
+
+  const width=1000, height=350, margin={left:82,right:24,top:18,bottom:52};
+  const innerW=width-margin.left-margin.right, innerH=height-margin.top-margin.bottom;
+  const allY=result.values.map(row=>row.pnl).concat([0,result.varPnl,result.esPnl]);
+  let minY=Math.min(...allY), maxY=Math.max(...allY);
+  const pad=(maxY-minY)*.08 || 1; minY-=pad; maxY+=pad;
+  const x=i=>margin.left+(i/Math.max(1,result.values.length-1))*innerW;
+  const y=v=>margin.top+(maxY-v)/(maxY-minY)*innerH;
+  const grid=Array.from({length:5},(_,i)=>{
+    const value=minY+(maxY-minY)*i/4, yy=y(value);
+    return `<line class="opt-grid" x1="${margin.left}" y1="${yy}" x2="${width-margin.right}" y2="${yy}"></line><text class="opt-axis-label" x="${margin.left-8}" y="${yy+4}" text-anchor="end">${escapeHtml(fmtMoney(value,0))}</text>`;
+  }).join("");
+  const tickIndexes=[0,Math.floor((result.values.length-1)/2),result.values.length-1];
+  const ticks=tickIndexes.map((index,i)=>`<text class="opt-axis-label" x="${x(index)}" y="${height-18}" text-anchor="${i===0?'start':i===2?'end':'middle'}">${escapeHtml(result.values[index].date)}</text>`).join("");
+  const path=result.values.map((row,i)=>`${i?'L':'M'}${x(i).toFixed(2)},${y(row.pnl).toFixed(2)}`).join(" ");
+  const hoverPoints=result.values.map((row,i)=>{
+    const priorDate=row.previousDate || (i ? result.values[i-1].date : "Previous trading day");
+    const tooltip=`Prior: ${priorDate} | ${fmtMoney(row.previousMtm)}\nCurrent: ${row.date} | ${fmtMoney(row.currentMtm)}\nChange: ${fmtMoney(row.pnl)} | ${fmtPct(row.changePct)}`;
+    return `<circle class="var-hover-point" cx="${x(i).toFixed(2)}" cy="${y(row.pnl).toFixed(2)}" r="8"><title>${escapeHtml(tooltip)}</title></circle>`;
+  }).join("");
+  const breaches=result.values.map((row,i)=>row.pnl<=result.varPnl
+    ? `<circle class="var-breach" cx="${x(i).toFixed(2)}" cy="${y(row.pnl).toFixed(2)}" r="4"><title>${escapeHtml(row.date)} | ${escapeHtml(fmtMoney(row.pnl))} | ${escapeHtml(fmtPct(row.changePct))}</title></circle>` : "").join("");
+  host.innerHTML=`<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Chronological portfolio mark-to-market changes with 99 percent VaR and Expected Shortfall">
+    ${grid}<line class="opt-axis" x1="${margin.left}" y1="${margin.top}" x2="${margin.left}" y2="${height-margin.bottom}"></line>
+    <line class="opt-axis" x1="${margin.left}" y1="${height-margin.bottom}" x2="${width-margin.right}" y2="${height-margin.bottom}"></line>
+    <line class="var-zero" x1="${margin.left}" y1="${y(0)}" x2="${width-margin.right}" y2="${y(0)}"></line>
+    <line class="var-threshold" x1="${margin.left}" y1="${y(result.varPnl)}" x2="${width-margin.right}" y2="${y(result.varPnl)}"><title>99% HVaR ${escapeHtml(fmtMoney(result.varPnl))}</title></line>
+    <line class="var-es" x1="${margin.left}" y1="${y(result.esPnl)}" x2="${width-margin.right}" y2="${y(result.esPnl)}"><title>Expected Shortfall ${escapeHtml(fmtMoney(result.esPnl))}</title></line>
+    <path class="var-series" d="${path}"></path>${breaches}${hoverPoints}${ticks}
+    <text class="opt-axis-label" transform="translate(18 ${margin.top+innerH/2}) rotate(-90)" text-anchor="middle">Daily MTM change (USD)</text>
+  </svg>`;
+}
+
+function stressToday() {
+  return new Date().toISOString().slice(0,10);
+}
+
+function historicalPnl(allocation, data) {
+  const available = new Set(Array.isArray(data.assets) ? data.assets : []);
+  const allocationRows = allocation.rows.filter(row => available.has(row.asset));
+  const dates = Array.isArray(data.dates) ? data.dates : [];
+  const mtmValues = dates.map((date,index) => {
+    let mtm = 0;
+    for (const row of allocationRows) {
+      const price = Number(data.prices_usd?.[row.asset]?.[index]);
+      const currentPrice = Number(row.usdPrice);
+      const units = currentPrice > 0 ? row.actualValue/currentPrice : NaN;
+      if (!Number.isFinite(price) || !Number.isFinite(units)) return {date,mtm:NaN};
+      mtm += units*price;
+    }
+    return {date,mtm};
+  }).filter(row => Number.isFinite(row.mtm));
+
+  const values = mtmValues.slice(1).map((row,index) => {
+    const previousMtm = mtmValues[index].mtm;
+    const pnl = row.mtm-previousMtm;
+    return {
+      date:row.date,
+      previousDate:mtmValues[index].date,
+      previousMtm,
+      currentMtm:row.mtm,
+      pnl,
+      changePct:previousMtm !== 0 ? pnl/previousMtm : NaN
+    };
+  });
+  if (!values.length || !allocationRows.length) {
+    return {values:[],varPnl:NaN,esPnl:NaN,tailCount:0,allocationRows};
+  }
+  const sorted = values.map(row => row.pnl).sort((a,b) => a-b);
+  const tailCount = Math.max(1,Math.ceil(sorted.length*.01));
+  const varPnl = sorted[tailCount-1];
+  const esPnl = sorted.slice(0,tailCount).reduce((sum,value) => sum+value,0)/tailCount;
+  return {values,varPnl,esPnl,tailCount,allocationRows};
+}
+
+async function canonicalCurrentVarResults(sim) {
+  // Fetch extra history to obtain 250 complete daily P&L observations.
+  const endDate = String(optState.asOf || stressToday()).slice(0,10);
+  const start = new Date(`${endDate}T00:00:00Z`);
+  start.setUTCDate(start.getUTCDate()-400); // ample lead-in for 250 weekday changes
+  const startDate = start.toISOString().slice(0,10);
+  const allocation = shareAllocation(sim);
+  const response = await fetch(OPT_STRESS_ENDPOINT,{
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({symbols:allocation.rows.map(row => row.asset),start_date:startDate,end_date:endDate})
+  });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error || response.statusText);
+
+  const base = historicalPnl(allocation,data);
+  if (base.allocationRows.length !== allocation.rows.length) {
+    const omitted = allocation.rows.map(row => row.asset).filter(asset => !base.allocationRows.some(row => row.asset===asset));
+    throw new Error(`Canonical history omitted: ${omitted.join(", ")}.`);
+  }
+  const values = base.values.slice(-250);
+  if (values.length < 250) throw new Error(`Only ${values.length} complete current VaR observations were available.`);
+  const sorted = values.map(row=>row.pnl).sort((a,b)=>a-b);
+  const tailCount = Math.max(1,Math.ceil(values.length*.01));
+  const varPnl = sorted[tailCount-1];
+  const esPnl = sorted.slice(0,tailCount).reduce((sum,value)=>sum+value,0)/tailCount;
+  return {values,varPnl,esPnl,tailCount,allocation};
+}
+
+function downloadVarCsv() {
+  const result=optState.varResult;
+  if (!result || !result.values.length) return;
+  const lines=[
+    ["Date","Previous MTM USD","Current MTM USD","MTM Change / Historical P&L USD","MTM Change %","VaR breach"],
+    ...result.values.map(row=>[
+      row.date,row.previousMtm.toFixed(2),row.currentMtm.toFixed(2),row.pnl.toFixed(2),(row.changePct*100).toFixed(4),
+      row.pnl<=result.varPnl?"Yes":"No"
+    ]),
+    [],["99% HVaR",result.varPnl],["Expected Shortfall",result.esPnl],["Tail observations",result.tailCount],
+    [],["Holdings used in MTM calculation"],
+    ["Security","Quantity","Quantity type","Local price","USD price","Current position value USD"],
+    ...result.allocation.rows.map(row=>[
+      row.asset,
+      row.isFuture ? row.roundedContracts : row.shares,
+      row.isFuture ? "Contracts" : "Shares",
+      Number.isFinite(row.localPrice) ? row.localPrice : "",
+      Number.isFinite(row.usdPrice) ? row.usdPrice : "",
+      row.actualValue.toFixed(2)
+    ])
+  ];
+  const blob=new Blob([lines.map(row=>row.map(csvCell).join(",")).join("\n")],{type:"text/csv;charset=utf-8"});
+  const url=URL.createObjectURL(blob), a=document.createElement("a");
+  a.href=url; a.download=`portfolio_var_${result.values.at(-1).date}.csv`;
+  document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+}
+
+function csvCell(value) {
+  const s = String(value ?? "");
+  return /[",\n]/.test(s) ? `"${s.replace(/"/g,'""')}"` : s;
+}
+
+async function loadPortfolioHoldings() {
+  const requested = parseSymbols(document.getElementById("optSymbols").value);
+  const loadedSource = selectedLoadedSource();
+  const revision = ++holdingsRevision;
+  optState.inspected = null;
+  optState.loadedPortfolio = null;
+  document.getElementById("portfolioHoldings").hidden = true;
+  clearVarResult();
+  if (!requested.length) {
+    setStatus("Enter at least one security.");
+    return;
+  }
+  setStatus("Loading portfolio holdings...");
+  try {
+    const response = await fetch(OPT_LATEST_PRICES_ENDPOINT, {
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({symbols:requested,include_dividends:false,include_fundamentals:false})
+    });
+    const priceResult = await response.json();
+    if (revision !== holdingsRevision) return;
+    if (!response.ok) throw new Error(priceResult.error || priceResult.message || response.statusText);
+    const valuationDate = stressToday();
+    const securityData = parseLatestSecurityData(priceResult, requested);
+    const missingPrices = requested.filter(asset => !(securityData.prices[asset] > 0));
+    if (missingPrices.length) throw new Error(`No current price for ${missingPrices.join(", ")}.`);
+    optState.assets = requested;
+    optState.asOf = valuationDate;
+    optState.prices = securityData.prices;
+    optState.usdPrices = securityData.usdPrices || {};
+    optState.currencies = securityData.currencies;
+    optState.investmentAmount = Math.max(0, Number(document.getElementById("optInvestmentAmount").value) || 0);
+    setStatus("Applying currency conversions...");
+    const fxToUsd = {};
+    requested.forEach(asset => {
+      const currency = String(optState.currencies[asset] || "USD").toUpperCase();
+      const local = Number(optState.prices[asset]);
+      const usd = Number(optState.usdPrices[asset]);
+      const displayRate = Number(securityData.fxRates && securityData.fxRates[asset]);
+      const pair = String(securityData.fxPairs && securityData.fxPairs[asset] || (currency === "USD" ? "USD" : ""));
+      const rate = Number.isFinite(local) && local > 0 && Number.isFinite(usd) ? usd / local : (currency === "USD" ? 1 : NaN);
+      fxToUsd[currency] = {
+        rate,
+        displayRate: Number.isFinite(displayRate) ? displayRate : (currency === "USD" ? 1 : NaN),
+        date: valuationDate,
+        source: pair || "RiskSnap"
+      };
+    });
+
+    // If latest_prices did not supply a usable USD conversion, fall back to
+    // RiskSnap FX history. This lets foreign listings such as ASML.AS (EUR)
+    // work without ticker-specific conversion code.
+    const missingFxCurrencies = [...new Set(requested
+      .filter(asset => !futureSpec(asset))
+      .map(asset => String(optState.currencies[asset] || "USD").toUpperCase())
+      .filter(ccy => ccy !== "USD")
+      .filter(ccy => !Number.isFinite(Number(fxToUsd[ccy]?.rate))))];
+
+    if (missingFxCurrencies.length) {
+      const fallbackCurrencies = Object.fromEntries(missingFxCurrencies.map((ccy,i) => [`fx${i}`,ccy]));
+      const fallbackFx = await loadFxMap(fallbackCurrencies, valuationDate);
+      if (revision !== holdingsRevision) return;
+      missingFxCurrencies.forEach(ccy => {
+        const info = fallbackFx[ccy];
+        if (info && Number.isFinite(Number(info.rate))) fxToUsd[ccy] = info;
+      });
+    }
+    const unavailableFx = missingFxCurrencies.filter(currency => !Number.isFinite(fxToUsd[currency]?.rate));
+    if (unavailableFx.length) throw new Error(`No USD exchange rate for ${unavailableFx.join(", ")}.`);
+    optState.fxToUsd = fxToUsd;
+    optState.loadedPortfolio = buildLoadedPortfolio(loadedSource);
+    if (!optState.loadedPortfolio) {
+      if (loadedSource?.type === "saved") throw new Error("The saved portfolio has no positive net position value.");
+      optState.loadedPortfolio = {
+        id:"loaded", label:"Current symbols (equal weight)", sourceType:"symbols",
+        weights:requested.map(() => 1/requested.length), investmentAmount:optState.investmentAmount
+      };
+    }
+    renderHoldings(false,false);
+    setStatus(`Portfolio holdings loaded: ${optState.loadedPortfolio.label}.`);
+  } catch (err) {
+    if (revision === holdingsRevision) setStatus(`Could not load holdings: ${err.message || err}`);
+  }
+}
+
+async function calculateVarForCurrentSelection() {
+  const button = document.getElementById("calculateVar");
+  button.disabled = true;
+  try {
+    clearTimeout(holdingsRefreshTimer);
+    if (!optState.inspected) await loadPortfolioHoldings();
+    const portfolio = optState.inspected;
+    if (!portfolio) return;
+    const revision = holdingsRevision;
+    setStatus("Loading 250 daily observations for VaR...");
+    const result = await canonicalCurrentVarResults(portfolio);
+    if (revision !== holdingsRevision || portfolio !== optState.inspected) return;
+    renderHistoricalVar(portfolio,result);
+    setStatus(`VaR calculated for ${portfolio.label}.`);
+  } catch (err) {
+    setStatus(`VaR calculation failed: ${err.message || err}`);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+function clearVarResult() {
+  optState.varResult = null;
+  document.getElementById("optVarSummary").innerHTML = "";
+  document.getElementById("optVarChart").innerHTML = "";
+  document.getElementById("downloadVarCsv").disabled = true;
+}
+
+document.getElementById("optPreset").addEventListener("change", event => {
+  const key = event.target.value;
+  if (!key || !OPT_PRESETS[key]) return;
+  document.getElementById("optPortfolio").value = "";
+  document.getElementById("optSymbols").value = OPT_PRESETS[key];
+  optState.inspected = null;
+  optState.loadedPortfolio = null;
+  clearVarResult();
+  scheduleHoldingsRefresh(0);
+});
+
+document.getElementById("optPortfolio").addEventListener("change", event => {
+  const name = event.target.value;
+  if (!name) return;
+  document.getElementById("optPreset").value = "";
+  document.getElementById("optSymbols").value = symbolsFromPortfolio(name).join(", ");
+  optState.inspected = null;
+  optState.loadedPortfolio = null;
+  clearVarResult();
+  scheduleHoldingsRefresh(0);
+});
+
+document.getElementById("optSymbols").addEventListener("input", () => {
+  document.getElementById("optPreset").value = "";
+  document.getElementById("optPortfolio").value = "";
+  optState.inspected = null;
+  optState.loadedPortfolio = null;
+  clearVarResult();
+  scheduleHoldingsRefresh();
+});
+
+document.getElementById("optInvestmentAmount").addEventListener("change", event => {
+  optState.investmentAmount = Math.max(0, Number(event.target.value) || 0);
+  if (optState.loadedPortfolio && ["preset","symbols"].includes(optState.loadedPortfolio.sourceType)) {
+    optState.loadedPortfolio.investmentAmount = optState.investmentAmount;
+  }
+  if (optState.inspected) {
+    holdingsRevision++;
+    renderHoldings();
+  }
+});
+
+document.getElementById("calculateVar").addEventListener("click", calculateVarForCurrentSelection);
+document.getElementById("savePortfolio").addEventListener("click", saveCurrentPortfolio);
+document.getElementById("downloadVarCsv").addEventListener("click", downloadVarCsv);
+
+async function initializeOptimizationPage() {
+  // Saved portfolios live in this browser and do not depend on the backend
+  // configuration service. Load them even when presets are temporarily
+  // unavailable.
+  refreshPortfolioSelector();
+  scheduleHoldingsRefresh(0);
+  try {
+    await loadOptimizationConfig();
+  } catch (err) {
+    setStatus(`RiskSnap configuration unavailable: ${err.message || err}`);
+    return;
+  }
+}
+initializeOptimizationPage();
+</script>
