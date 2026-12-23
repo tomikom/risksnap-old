@@ -32,6 +32,11 @@ title: Portfolio Optimization
     </div>
   </div>
 
+  <section id="savedPortfolioHoldings" class="opt-panel" hidden aria-labelledby="savedPortfolioHoldingsTitle">
+    <strong id="savedPortfolioHoldingsTitle"></strong>
+    <ul id="savedPortfolioHoldingsList"></ul>
+  </section>
+
   <div class="optimization-settings">
     <label>Risk lookback
       <select id="optLookback">
@@ -55,8 +60,8 @@ title: Portfolio Optimization
       <span>%</span>
     </label>
     <button id="optRun" type="button">Run Optimization</button>
-    <span id="optStatus" class="opt-status">Ready.</span>
   </div>
+  <p id="optStatus" class="opt-status" role="status">Ready.</p>
 
   <div class="optimization-method">
     <strong>Sharpe:</strong>
@@ -331,7 +336,7 @@ h1 { color:white; text-align:center; background-color:#3A5FCD; }
 .inspector-controls button:hover,
 .opt-inspect-button:hover { background:#f0f4ff; border-color:#7188c7; }
 #optRun:disabled { opacity:.55; cursor:default; }
-.opt-status { color:#555; font-size:12px; min-width:180px; }
+.opt-status { color:#333; font-size:14px; margin:8px 0; }
 .optimization-method {
   margin:8px 0 12px;
   padding:8px 10px;
@@ -625,6 +630,40 @@ function symbolsFromPortfolio(name) {
     .map(s => String(s || "").trim().toUpperCase())
     .filter(symbol => symbol && (Object.keys(shares).length === 0 || Number(shares[symbol]) > 0))
     .slice(0, OPT_MAX_ASSETS);
+}
+
+function renderSavedPortfolioHoldings() {
+  const name = document.getElementById("optPortfolio").value;
+  const saved = name ? readSavedPortfolios()[name] : null;
+  const panel = document.getElementById("savedPortfolioHoldings");
+  const list = document.getElementById("savedPortfolioHoldingsList");
+  panel.hidden = !saved;
+  list.replaceChildren();
+  if (!saved) return;
+
+  document.getElementById("savedPortfolioHoldingsTitle").textContent = `Saved holdings for ${name}`;
+  const quantities = saved.shares || {};
+  const symbols = [...new Set([
+    ...(Array.isArray(saved.securities) ? saved.securities : []),
+    ...Object.keys(quantities)
+  ].map(symbol => String(symbol || "").trim().toUpperCase()).filter(Boolean))];
+  const holdings = symbols.map(symbol => {
+    const quantity = quantities[symbol];
+    if (quantity == null || quantity === "") return `${symbol} · quantity unavailable`;
+    const unit = futureSpec(symbol) ? "contracts" : "shares";
+    return `${symbol} · ${quantity} ${unit}`;
+  });
+  if (Array.isArray(saved.options)) {
+    for (const option of saved.options) {
+      if (!option) continue;
+      holdings.push(`${option.underlying} ${option.optionType} · strike ${option.strike} · expires ${option.expiry} · ${option.contracts} contracts`);
+    }
+  }
+  for (const holding of holdings.length ? holdings : ["No holdings were saved."]) {
+    const row = document.createElement("li");
+    row.textContent = holding;
+    list.appendChild(row);
+  }
 }
 
 function selectedLoadedSource() {
@@ -1130,6 +1169,7 @@ function portfolioFromQuantities(quantities, label="Current holdings") {
 }
 
 function scheduleHoldingsRefresh(delay=350) {
+  renderSavedPortfolioHoldings();
   portfolioSelectionVersion++;
   optState.inspected = null;
   optState.loadedPortfolio = null;
@@ -1192,6 +1232,7 @@ function saveCurrentPortfolio() {
   refreshPortfolioSelector();
   document.getElementById("optPreset").value = "";
   document.getElementById("optPortfolio").value = cleanName;
+  renderSavedPortfolioHoldings();
   sim.label = cleanName;
   sim.sourceType = "saved";
   setStatus(`Saved portfolio: ${cleanName}.`);
@@ -2073,7 +2114,7 @@ async function runOptimization(varOnly=false, stressOnly=false) {
       normalized.vol[i] > 0 &&
       Number.isFinite(Number(normalized.ewma[asset]))
     );
-    if (validAssets.length < 1) throw new Error("No securities returned complete EWMA/volatility data.");
+    if (validAssets.length < 1) throw new Error(`The risk service did not supply complete ${lookback}-day EWMA return and volatility data for ${requested.join(", ")}.`);
 
     const indices = validAssets.map(asset => normalized.assets.indexOf(asset));
     optState.assets = validAssets;
@@ -2202,7 +2243,7 @@ async function runOptimization(varOnly=false, stressOnly=false) {
   } catch (err) {
     console.error(err);
     if (selectionVersion !== portfolioSelectionVersion) return;
-    const action = stressOnly ? "Portfolio holdings could not load" : (varOnly ? "VaR calculation failed" : "Optimization failed");
+    const action = stressOnly ? "Portfolio analytics unavailable" : (varOnly ? "VaR calculation failed" : "Optimization failed");
     setStatus(`${action} for ${loadedSource?.name || requested.join(", ")}: ${err.message || err}`);
   } finally {
     if (!stressOnly) button.disabled = false;
@@ -2257,7 +2298,10 @@ document.getElementById("optPreset").addEventListener("change", event => {
 
 document.getElementById("optPortfolio").addEventListener("change", event => {
   const name = event.target.value;
-  if (!name) return;
+  if (!name) {
+    renderSavedPortfolioHoldings();
+    return;
+  }
   document.getElementById("optPreset").value = "";
   document.getElementById("optSymbols").value = symbolsFromPortfolio(name).join(", ");
   optState.inspected = null;
