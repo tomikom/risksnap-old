@@ -1,5 +1,5 @@
 ---
-layout: historical_var-template
+layout: portfolio_optimization-template
 title: Historical VaR
 ---
 <div class="text-section optimization-page">
@@ -116,7 +116,7 @@ title: Historical VaR
     <div class="var-header">
       <div>
         <div class="opt-panel-title">Historical VaR and Expected Shortfall</div>
-        <div class="opt-chart-note">The inspected portfolio’s fixed holdings are marked to market on each historical date. Daily P&amp;L is the current MTM minus the previous MTM. Observations are equally weighted and plotted chronologically. The current data service supplies a maximum 250-day history; this will be extended to two years later.</div>
+        <div class="opt-chart-note">The inspected portfolio’s fixed holdings are marked to market on each historical date. Daily P&amp;L is the portfolio’s value on that date minus its value on the previous trading day. Observations are equally weighted and plotted chronologically. The current data service supplies a maximum 250-day history; this will be extended to two years later.</div>
       </div>
       <button id="downloadVarCsv" type="button" disabled>Download VaR CSV</button>
     </div>
@@ -128,7 +128,7 @@ title: Historical VaR
     <div class="stress-header">
       <div>
         <div class="opt-panel-title">Historical Stress Period</div>
-        <div class="opt-chart-note">Apply the inspected portfolio’s fixed holdings to a selected market episode. The scenario start date is the base valuation date; the first return and MTM change are shown on the following trading day. Prices and FX are cleaned separately on calendar dates, forward-filled, converted to USD, and then reduced to Monday–Friday observations.</div>
+        <div class="opt-chart-note">Apply the inspected portfolio’s fixed holdings to a selected market episode. The scenario start date is the base valuation date. The first change in portfolio value is shown on the following trading day. Prices and FX are cleaned separately on calendar dates, forward-filled, converted to USD, and then reduced to Monday–Friday observations.</div>
       </div>
       <button id="downloadStressCsv" type="button" disabled>Download Stress CSV</button>
     </div>
@@ -1478,7 +1478,7 @@ function updateStressScenarioNote() {
     return;
   }
   const endLabel=scenario.eod ? "latest completed EOD" : scenario.end;
-  note.innerHTML=`<strong>${escapeHtml(scenario.label)}</strong><br><strong>Base valuation date: ${escapeHtml(scenario.start)}; through ${escapeHtml(endLabel)}.</strong> The first return/MTM change is on the following trading day. — ${escapeHtml(scenario.description)}`;
+  note.innerHTML=`<strong>${escapeHtml(scenario.label)}</strong><br><strong>Base valuation date: ${escapeHtml(scenario.start)}; through ${escapeHtml(endLabel)}.</strong> The first change in portfolio value is on the following trading day. — ${escapeHtml(scenario.description)}`;
 }
 
 function resetStressResult() {
