@@ -595,6 +595,7 @@ let optState = {
   stressResult: null
 };
 let holdingsRefreshTimer = null;
+let portfolioSelectionVersion = 0;
 
 function parseSymbols(raw) {
   const seen = new Set();
@@ -1129,6 +1130,20 @@ function portfolioFromQuantities(quantities, label="Current holdings") {
 }
 
 function scheduleHoldingsRefresh(delay=350) {
+  portfolioSelectionVersion++;
+  optState.inspected = null;
+  optState.loadedPortfolio = null;
+  optState.assets = [];
+  optState.simulations = [];
+  optState.maxSharpe = optState.minVol = optState.maxReturn = optState.equalWeight = null;
+  optState.varResult = null;
+  for (const id of ["simulationInspector", "optSummary", "optChartPanel", "optTopPanel"]) {
+    document.getElementById(id).hidden = true;
+  }
+  for (const id of ["inspectSummary", "inspectBody", "optAsOf"]) {
+    document.getElementById(id).textContent = "";
+  }
+  document.getElementById("downloadVarCsv").disabled = true;
   clearTimeout(holdingsRefreshTimer);
   holdingsRefreshTimer = setTimeout(() => runOptimization(true,true), delay);
 }
@@ -1824,6 +1839,7 @@ function renderStressChart(result) {
 }
 
 async function calculateStressVar() {
+  const selectionVersion = portfolioSelectionVersion;
   let sim = optState.inspected;
   const scenario = selectedStressScenario();
   if (!scenario) {
@@ -1833,6 +1849,7 @@ async function calculateStressVar() {
   if (!sim || !optState.assets.length) {
     document.getElementById("stressStatus").textContent = "Loading the selected portfolio for stress VaR...";
     await runOptimization(true, true);
+    if (selectionVersion !== portfolioSelectionVersion) return;
     sim = optState.inspected;
     if (!sim || !optState.assets.length) {
       document.getElementById("stressStatus").textContent = "The selected portfolio could not be loaded for stress VaR.";
@@ -1850,6 +1867,7 @@ async function calculateStressVar() {
     });
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || response.statusText);
+    if (selectionVersion !== portfolioSelectionVersion) return;
     const completedScenario = {...scenario,end:data.end_date || scenario.end};
     const result = stressVarResults(sim,data,completedScenario);
     optState.stressResult = result;
@@ -1882,7 +1900,9 @@ async function calculateStressVar() {
       `Stress VaR calculated using ${result.allocationRows.length} ${result.allocationRows.length===1?'security':'securities'}.`;
   } catch (err) {
     console.error(err);
-    document.getElementById("stressStatus").textContent=`Stress calculation failed: ${err.message || err}`;
+    if (selectionVersion === portfolioSelectionVersion) {
+      document.getElementById("stressStatus").textContent=`Stress calculation failed: ${err.message || err}`;
+    }
   } finally {
     button.removeAttribute("disabled");
   }
@@ -1999,6 +2019,7 @@ function downloadInspectedCsv() {
 }
 
 async function runOptimization(varOnly=false, stressOnly=false) {
+  const selectionVersion = portfolioSelectionVersion;
   const button = document.getElementById(stressOnly ? "calculateStress" : (varOnly ? "calculateVar" : "optRun"));
   const requested = parseSymbols(document.getElementById("optSymbols").value);
   const lookback = Number(document.getElementById("optLookback").value) || 90;
@@ -2026,6 +2047,7 @@ async function runOptimization(varOnly=false, stressOnly=false) {
       body:JSON.stringify({lookback,fx_gold_oil:[],yields:[],equities:requested.join(", ")})
     });
     const corrData = await corrResponse.json();
+    if (selectionVersion !== portfolioSelectionVersion) return;
     if (!corrResponse.ok) throw new Error((corrData.messages || [corrData.error || corrResponse.statusText]).join(" "));
 
     const normalized = normalizeCorrelationPayload(corrData, requested);
@@ -2039,6 +2061,7 @@ async function runOptimization(varOnly=false, stressOnly=false) {
         body:JSON.stringify({lookback:250,fx_gold_oil:[],yields:[],equities:requested.join(", ")})
       });
       const varData = await varResponse.json();
+      if (selectionVersion !== portfolioSelectionVersion) return;
       if (!varResponse.ok || !Array.isArray(varData.assets) || !varData.assets.length) {
         throw new Error((varData.messages || [varData.error || varResponse.statusText]).join(" "));
       }
@@ -2076,6 +2099,7 @@ async function runOptimization(varOnly=false, stressOnly=false) {
       loadCanonicalRiskFree(normalized.asOf, normalized.riskFree)
     ]);
 
+    if (selectionVersion !== portfolioSelectionVersion) return;
     optState.dividends = parseDividendYields(priceResult);
     const securityData = parseLatestSecurityData(priceResult, validAssets);
     optState.prices = securityData.prices;
@@ -2114,6 +2138,7 @@ async function runOptimization(varOnly=false, stressOnly=false) {
     if (missingFxCurrencies.length) {
       const fallbackCurrencies = Object.fromEntries(missingFxCurrencies.map((ccy,i) => [`fx${i}`,ccy]));
       const fallbackFx = await loadFxMap(fallbackCurrencies, normalized.asOf);
+      if (selectionVersion !== portfolioSelectionVersion) return;
       missingFxCurrencies.forEach(ccy => {
         const info = fallbackFx[ccy];
         if (info && Number.isFinite(Number(info.rate))) optState.fxToUsd[ccy] = info;
@@ -2138,6 +2163,7 @@ async function runOptimization(varOnly=false, stressOnly=false) {
       }
       setStatus("Loading canonical 250-day VaR history...");
       const currentVar = await canonicalCurrentVarResults(optState.loadedPortfolio);
+      if (selectionVersion !== portfolioSelectionVersion) return;
       renderHistoricalVar(optState.loadedPortfolio,currentVar);
       document.getElementById("optAsOf").textContent =
         ` Risk data: ${optState.asOf || "latest"}; RF: ${optState.riskFreeAsOf || "latest"}.`;
@@ -2175,7 +2201,9 @@ async function runOptimization(varOnly=false, stressOnly=false) {
     );
   } catch (err) {
     console.error(err);
-    setStatus(`${varOnly ? "VaR calculation" : "Optimization"} failed: ${err.message || err}`);
+    if (selectionVersion !== portfolioSelectionVersion) return;
+    const action = stressOnly ? "Portfolio holdings could not load" : (varOnly ? "VaR calculation failed" : "Optimization failed");
+    setStatus(`${action} for ${loadedSource?.name || requested.join(", ")}: ${err.message || err}`);
   } finally {
     if (!stressOnly) button.disabled = false;
     else button.removeAttribute("disabled");
@@ -2188,11 +2216,13 @@ async function calculateVarForCurrentSelection() {
     requested.every((asset,index) => asset === optState.assets[index]);
 
   if (optState.inspected && sameAssets) {
+    const selectionVersion = portfolioSelectionVersion;
     const button=document.getElementById("calculateVar");
     button.disabled=true;
     setStatus("Loading canonical 250-day VaR history...");
     try {
       const currentVar=await canonicalCurrentVarResults(optState.inspected);
+      if (selectionVersion !== portfolioSelectionVersion) return;
       renderHistoricalVar(optState.inspected,currentVar);
       const label = optState.inspected.id === "loaded"
         ? optState.inspected.label
@@ -2201,7 +2231,9 @@ async function calculateVarForCurrentSelection() {
       document.getElementById("optVarPanel").scrollIntoView({behavior:"smooth",block:"start"});
     } catch (err) {
       console.error(err);
-      setStatus(`VaR calculation failed: ${err.message || err}`);
+      if (selectionVersion === portfolioSelectionVersion) {
+        setStatus(`VaR calculation failed: ${err.message || err}`);
+      }
     } finally {
       button.disabled=false;
     }
