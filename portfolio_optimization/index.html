@@ -10,8 +10,8 @@ title: Portfolio Optimization
     <div class="sampling-source">
       <label>Stock universe <input id="universe-file" type="file" accept=".csv,text/csv"></label>
       <button id="demo-reset" type="button">Use demonstration universe</button>
-      <label>Universe as-of date <input id="universe-date" type="date" disabled></label>
-      <small>Import CSV: symbol, company, exchange, industry_group (four-digit group code or name); optional company_id. Supply the effective date of the imported universe. Only NYSE and Nasdaq are eligible.</small>
+      <div><strong>Universe as of</strong><div id="universe-date">Illustrative (undated)</div></div>
+      <small>Import CSV: symbol, company, exchange, industry_group (four-digit group code or name); optional company_id and universe_as_of (YYYY-MM-DD). Only NYSE and Nasdaq are eligible.</small>
     </div>
     <div class="sampling-settings">
       <label>Sector <select id="sector-filter"><option value="ALL">ALL</option></select></label>
@@ -33,8 +33,9 @@ title: Portfolio Optimization
       <button id="download-universe" type="button">Download Eligible Universe CSV</button>
     </div>
     <p id="sampling-status" role="status" aria-live="polite">Ready to generate candidate portfolios.</p>
-    <details class="sampling-details"><summary>View eligible companies by industry group</summary>
-      <div class="sampling-scroll"><table><thead><tr><th>Sector</th><th>Industry group</th><th>Eligible companies</th></tr></thead><tbody id="group-summary"></tbody></table></div>
+    <details class="sampling-details" open><summary>View eligible companies by industry group</summary>
+      <div class="sampling-actions"><button id="download-group-counts" type="button">Download Industry Group Counts CSV</button></div>
+      <div class="sampling-scroll"><table><thead><tr><th>Sector</th><th>Group code</th><th>Industry group</th><th>Eligible companies</th></tr></thead><tbody id="group-summary"></tbody><tfoot id="group-total"></tfoot></table></div>
     </details>
     <div id="result-panel" hidden>
       <h3>Generated portfolios</h3>
@@ -43,6 +44,14 @@ title: Portfolio Optimization
       <div class="sampling-actions"><button id="previous-page" type="button">Previous</button><span id="result-page"></span><button id="next-page" type="button">Next</button></div>
     </div>
     <p class="sampling-caption">No market prices, EWMA, volatility, covariance estimates or Sharpe ratios are calculated in this section. Historical testing requires a stock universe and classifications known on the historical selection date.</p>
+  </section>
+  <section class="optimization-section" aria-labelledby="ranking-heading">
+    <h2 id="ranking-heading">B. Sharpe Ranking</h2>
+    <div class="sampling-settings">
+      <label>Valuation date <input id="ranking-date" type="date"></label>
+      <label>Risk lookback <select id="ranking-lookback"><option value="25">25 days</option><option value="90" selected>90 days</option><option value="250">250 days</option></select></label>
+    </div>
+    <p class="sampling-caption">The valuation date will determine the historical data used to rank the equal-weight portfolios from Section A. An earlier date does not reconstruct the stock universe as it existed then. Sharpe calculations will be added in the next step.</p>
   </section>
 </div>
 
@@ -110,7 +119,7 @@ const $ = id => document.getElementById(id);
 const groupMap = new Map(GROUPS.map(g=>[g.code,g]));
 const canonical = s => String(s ?? "").trim().toLowerCase().replace(/&/g,"and").replace(/[^a-z0-9]/g,"");
 const groupLookup = new Map(GROUPS.flatMap(g=>[[g.code,g.code],[canonical(g.name),g.code]]));
-let universe=DEMO.slice(), source="Demonstration", demo=true, results=[], resultInfo=null, currentPage=0;
+let universe=DEMO.slice(), source="Demonstration", universeDate="Illustrative (undated)", demo=true, results=[], resultInfo=null, currentPage=0;
 const PAGE_SIZE=25, MAX_PORTFOLIOS=100000;
 const esc = s => String(s ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function parseCSV(text) {
@@ -133,19 +142,21 @@ function importUniverse(text) {
   const headers=rows.shift().map(canonical);
   const pos=k=>headers.indexOf(canonical(k));
   for(const k of ["symbol","company","exchange","industry_group"])if(pos(k)<0)throw Error("Missing CSV column: "+k);
-  const candidates=[]; let skipped=0, duplicates=0;
+  const candidates=[], dates=new Set(); let skipped=0, duplicates=0, missingDate=false;
   for(const row of rows){
     const get=k=>String(row[pos(k)]??"").trim();
     const symbol=get("symbol").toUpperCase(), company=get("company"), exchange=get("exchange").toUpperCase();
     const group=groupLookup.get(canonical(get("industry_group")));
     if(!symbol||!company||!group||!['NYSE','NASDAQ'].includes(exchange)){skipped++;continue;}
     candidates.push({symbol,company,exchange,group,company_id:get("company_id")});
+    const date=get("universe_as_of");
+    if(/^\d{4}-\d{2}-\d{2}$/.test(date) && !isNaN(Date.parse(date)) && new Date(date).toISOString().slice(0,10)===date) dates.add(date); else missingDate=true;
   }
   candidates.sort((a,b)=>a.symbol.localeCompare(b.symbol)||a.exchange.localeCompare(b.exchange));
   const symbols=new Set(), companies=new Set(), accepted=[];
   for(const c of candidates){const key=c.company_id?"id:"+c.company_id:"name:"+canonical(c.company);if(symbols.has(c.symbol)||companies.has(key)){duplicates++;continue;}symbols.add(c.symbol);companies.add(key);accepted.push(c);}
   if(!accepted.length)throw Error("No eligible classified NYSE/Nasdaq companies found.");
-  return {accepted,skipped,duplicates};
+  return {accepted,skipped,duplicates,date:dates.size===1&&!missingDate?[...dates][0]:dates.size>1?"Mixed source dates":"Not supplied"};
 }
 function mulberry32(seed){let a=seed>>>0;return()=>{a=(a+0x6D2B79F5)|0;let t=Math.imul(a^(a>>>15),1|a);t=(t+Math.imul(t^(t>>>7),61|t))^t;return((t^(t>>>14))>>>0)/4294967296;};}
 function choose(n,k){if(k>n||k<0)return 0;k=Math.min(k,n-k);let v=1;for(let i=1;i<=k;i++)v=v*(n-k+i)/i;return Math.round(v);}
@@ -178,7 +189,8 @@ function invalidate(){results=[];resultInfo=null;currentPage=0;$('result-panel')
 function update(){
   invalidate();const e=eligible(), b=makeBuckets(e);$('eligible-count').textContent=e.length.toLocaleString();$('eligible-groups').textContent=b.size.toLocaleString();
   const requested=Number($('group-count').value)*Number($('stock-draws').value);$('requested-count').textContent=Number.isFinite(requested)?requested.toLocaleString():'—';
-  $('group-summary').innerHTML=GROUPS.map(g=>`<tr><td>${esc(g.sector)}</td><td>${esc(g.name)}</td><td>${(b.get(g.code)||[]).length}</td></tr>`).join('');
+  $('group-summary').innerHTML=GROUPS.map(g=>`<tr><td>${esc(g.sector)}</td><td>${esc(g.code)}</td><td>${esc(g.name)}</td><td>${(b.get(g.code)||[]).length.toLocaleString()}</td></tr>`).join('');
+  $('group-total').innerHTML=`<tr><th colspan="3">Total eligible companies</th><th>${e.length.toLocaleString()}</th></tr>`;
   $('sampling-status').textContent='Ready to generate candidate portfolios.';
 }
 function integer(id,min,max){const node=$(id),v=Number(node.value);if(!node.value.trim()||!Number.isInteger(v)||v<min||v>max)throw Error(`Enter a whole number between ${min.toLocaleString()} and ${max.toLocaleString()} for ${node.parentElement.firstChild.textContent.trim().toLowerCase()}.`);return v;}
@@ -192,23 +204,24 @@ function renderPage(){
 function csvCell(v){let s=String(v??'');if(/^[=+\-@\t\r]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"';}
 function downloadCSV(name,rows){const content='\uFEFF'+rows.map(r=>r.map(csvCell).join(',')).join('\r\n');const url=URL.createObjectURL(new Blob([content],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 function portfolioCSV(){const info=resultInfo, n=info.stocks;const header=['Portfolio_ID','Group_Draw','Stock_Draw','Random_Seed','Universe_Source','Universe_As_Of','Sector_Filter','Exchange_Filter','Equal_Weight'];for(let i=1;i<=n;i++)header.push(`Stock_${i}`,`Group_Code_${i}`,`Industry_Group_${i}`);return [header,...results.map(r=>[r.id,r.groupDraw,r.stockDraw,info.seed,info.source,info.date,info.sector,info.exchange,1/n,...r.holdings.flatMap(c=>[c.symbol,c.group,groupMap.get(c.group).name])])];}
-function useDemo(){universe=DEMO.slice();source='Demonstration';demo=true;$('universe-date').value='';$('universe-date').disabled=true;$('universe-file').value='';$('universe-note').textContent=`Demonstration universe: ${universe.length} illustrative companies across 25 industry groups. Not a complete or verified market universe; use only to test sampling.`;update();}
+function groupCountsCSV(){const b=makeBuckets(eligible());return [['sector','industry_group','industry_group_name','eligible_companies','universe_source','universe_as_of','sector_filter','exchange_filter'],...GROUPS.map(g=>[g.sector,g.code,g.name,(b.get(g.code)||[]).length,source,universeDate,$('sector-filter').value,$('exchange-filter').value])];}
+function useDemo(){universe=DEMO.slice();source='Demonstration';demo=true;universeDate='Illustrative (undated)';$('universe-date').textContent=universeDate;$('universe-file').value='';$('universe-note').textContent=`Demonstration universe: ${universe.length} illustrative companies across 25 industry groups. Not a complete or verified market universe; use only to test sampling.`;update();}
 for(const sector of [...new Set(GROUPS.map(g=>g.sector))]){const option=document.createElement('option');option.value=sector;option.textContent=sector;$('sector-filter').appendChild(option);}
-for(const id of ['sector-filter','exchange-filter','stock-count','random-seed','group-count','stock-draws','universe-date'])$(id).addEventListener('change',update);
+for(const id of ['sector-filter','exchange-filter','stock-count','random-seed','group-count','stock-draws'])$(id).addEventListener('change',update);
 $('demo-reset').addEventListener('click',useDemo);
-$('universe-file').addEventListener('change',async()=>{const file=$('universe-file').files[0];if(!file)return;try{const p=importUniverse(await file.text());universe=p.accepted;source=file.name;demo=false;$('universe-date').disabled=false;$('universe-date').value='';$('universe-note').textContent=`Imported ${file.name}: ${universe.length.toLocaleString()} eligible companies; ${p.duplicates} duplicates removed; ${p.skipped} rows excluded (missing or invalid exchange, company, symbol or group). Deduplication uses company_id when supplied, otherwise normalized company name. Classification and security eligibility are supplied by your CSV, not verified by RiskSnap.`;update();}catch(e){$('universe-file').value='';$('sampling-status').textContent='Import failed: '+e.message+' Previous universe retained.';}});
+$('universe-file').addEventListener('change',async()=>{const file=$('universe-file').files[0];if(!file)return;try{const p=importUniverse(await file.text());universe=p.accepted;source=file.name;demo=false;universeDate=p.date;$('universe-date').textContent=universeDate;$('universe-note').textContent=`Imported ${file.name}: ${universe.length.toLocaleString()} eligible companies; ${p.duplicates} duplicates removed; ${p.skipped} rows excluded (missing or invalid exchange, company, symbol or group). Deduplication uses company_id when supplied, otherwise normalized company name. Classification and security eligibility are supplied by your CSV, not verified by RiskSnap.`;update();}catch(e){$('universe-file').value='';$('sampling-status').textContent='Import failed: '+e.message+' Previous universe retained.';}});
 $('generate-portfolios').addEventListener('click',()=>{try{
   invalidate();const n=integer('stock-count',1,25), seed=integer('random-seed',0,4294967295), groupCount=integer('group-count',1,10000), stockDraws=integer('stock-draws',1,10000);
   if(groupCount*stockDraws>MAX_PORTFOLIOS)throw Error('For this first version, limit the requested portfolios to 100,000.');
-  const date=$('universe-date').value;if(!demo&&!date)throw Error('Enter the effective date of the imported stock universe.');
   const buckets=makeBuckets(eligible());if(n>buckets.size)throw Error(`Only ${buckets.size} eligible industry groups remain; reduce stocks per portfolio or broaden the filters.`);
-  const output=generate(buckets,n,groupCount,stockDraws,seed);results=output.portfolios;resultInfo={stocks:n,seed,source,date:demo?'Illustrative (undated)':date,sector:$('sector-filter').value,exchange:$('exchange-filter').value};
+  const output=generate(buckets,n,groupCount,stockDraws,seed);results=output.portfolios;resultInfo={stocks:n,seed,source,date:universeDate,sector:$('sector-filter').value,exchange:$('exchange-filter').value};
   $('generated-count').textContent=results.length.toLocaleString();$('sampling-status').textContent=`Generated ${results.length.toLocaleString()} unique portfolios with ${n} distinct industry groups each.`+(output.short?` ${output.short.toLocaleString()} requested portfolios could not be produced because some group combinations have too few unique stock combinations.`:'');
   $('result-description').textContent=`${demo?'Illustrative demonstration':'Imported universe: '+source} · ${100/n}% equal initial weight per stock · CSV contains every portfolio.`;
   $('result-panel').hidden=false;$('download-portfolios').disabled=false;renderPage();
 }catch(e){$('sampling-status').textContent=e.message;}});
 $('download-portfolios').addEventListener('click',()=>{if(results.length)downloadCSV(`RiskSnap-portfolios-${demo?'demo-':''}seed-${resultInfo.seed}.csv`,portfolioCSV());});
-$('download-universe').addEventListener('click',()=>downloadCSV(`RiskSnap-eligible-universe${demo?'-demo':''}.csv`,[['symbol','company','exchange','industry_group','company_id','sector','industry_group_name'],...eligible().map(c=>[c.symbol,c.company,c.exchange,c.group,c.company_id,groupMap.get(c.group).sector,groupMap.get(c.group).name])]));
+$('download-universe').addEventListener('click',()=>downloadCSV(`RiskSnap-eligible-universe${demo?'-demo':''}.csv`,[['symbol','company','exchange','industry_group','company_id','sector','industry_group_name','universe_as_of'],...eligible().map(c=>[c.symbol,c.company,c.exchange,c.group,c.company_id,groupMap.get(c.group).sector,groupMap.get(c.group).name,universeDate])]));
+$('download-group-counts').addEventListener('click',()=>downloadCSV(`RiskSnap-industry-group-counts${demo?'-demo':''}.csv`,groupCountsCSV()));
 $('previous-page').addEventListener('click',()=>{if(currentPage>0){currentPage--;renderPage();}});
 $('next-page').addEventListener('click',()=>{if((currentPage+1)*PAGE_SIZE<results.length){currentPage++;renderPage();}});
 useDemo();

@@ -1,0 +1,216 @@
+---
+layout: portfolio_optimization-template
+title: Portfolio Optimization
+---
+<div class="text-section optimization-page">
+  <section class="optimization-section" aria-labelledby="sampling-heading">
+    <h2 id="sampling-heading">A. Portfolio Description</h2>
+    <p>Generate diversified candidate portfolios by randomly selecting distinct industry groups, then randomly choosing one company from each selected group. Every company receives an equal initial weight. The same universe, settings and seed reproduce the same portfolios.</p>
+    <div class="sampling-note" id="universe-note">Demonstration universe — for testing the sampling method only. Import a classified stock universe to generate production candidates.</div>
+    <div class="sampling-source">
+      <label>Stock universe <input id="universe-file" type="file" accept=".csv,text/csv"></label>
+      <button id="demo-reset" type="button">Use demonstration universe</button>
+      <label>Universe as-of date <input id="universe-date" type="date" disabled></label>
+      <small>Import CSV: symbol, company, exchange, industry_group (four-digit group code or name); optional company_id. Supply the effective date of the imported universe. Only NYSE and Nasdaq are eligible.</small>
+    </div>
+    <div class="sampling-settings">
+      <label>Sector <select id="sector-filter"><option value="ALL">ALL</option></select></label>
+      <label>Exchange <select id="exchange-filter"><option value="ALL">ALL</option><option>NYSE</option><option>NASDAQ</option></select></label>
+      <label>Stocks per portfolio <input id="stock-count" type="number" min="1" max="25" value="5"></label>
+      <label>Random seed <input id="random-seed" type="number" min="0" max="4294967295" step="1" value="20260808"></label>
+      <label>Industry-group combinations <input id="group-count" type="number" min="1" max="10000" value="100"></label>
+      <label>Stock combinations per group selection <input id="stock-draws" type="number" min="1" max="10000" value="10"></label>
+    </div>
+    <div class="sampling-metrics" aria-live="polite">
+      <div><span>Eligible companies</span><strong id="eligible-count">—</strong></div>
+      <div><span>Eligible industry groups</span><strong id="eligible-groups">—</strong></div>
+      <div><span>Requested portfolios</span><strong id="requested-count">1,000</strong></div>
+      <div><span>Generated portfolios</span><strong id="generated-count">—</strong></div>
+    </div>
+    <div class="sampling-actions">
+      <button id="generate-portfolios" type="button" class="primary">Generate Portfolios</button>
+      <button id="download-portfolios" type="button" disabled>Download Portfolios CSV</button>
+      <button id="download-universe" type="button">Download Eligible Universe CSV</button>
+    </div>
+    <p id="sampling-status" role="status" aria-live="polite">Ready to generate candidate portfolios.</p>
+    <details class="sampling-details"><summary>View eligible companies by industry group</summary>
+      <div class="sampling-scroll"><table><thead><tr><th>Sector</th><th>Industry group</th><th>Eligible companies</th></tr></thead><tbody id="group-summary"></tbody></table></div>
+    </details>
+    <div id="result-panel" hidden>
+      <h3>Generated portfolios</h3>
+      <p class="sampling-caption" id="result-description"></p>
+      <div class="sampling-scroll"><table id="result-table"><thead></thead><tbody></tbody></table></div>
+      <div class="sampling-actions"><button id="previous-page" type="button">Previous</button><span id="result-page"></span><button id="next-page" type="button">Next</button></div>
+    </div>
+    <p class="sampling-caption">No market prices, EWMA, volatility, covariance estimates or Sharpe ratios are calculated in this section. Historical testing requires a stock universe and classifications known on the historical selection date.</p>
+  </section>
+</div>
+
+<style>
+.optimization-page { background:#fff; color:#222; }
+.optimization-page * { box-sizing:border-box; }
+.optimization-page [hidden] { display:none !important; }
+h1 { color:white; text-align:center; background-color:#3A5FCD; }
+.optimization-section { border:1px solid #ccd5e5; border-radius:8px; padding:16px; background:#fff; margin:0 0 20px; }
+.optimization-section h2 { margin:0 0 14px; padding-bottom:8px; border-bottom:3px solid #3A5FCD; color:#243f8f; font-size:22px; }
+.optimization-section h3 { color:#243f8f; font-size:17px; margin:16px 0 5px; }
+.sampling-note { border-left:4px solid #3A5FCD; background:#f3f6fc; padding:9px 11px; margin:12px 0; font-size:13px; }
+.sampling-source,.sampling-settings { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin:12px 0; padding:12px; border:1px solid #dfe3ea; border-radius:6px; background:#fafbfe; }
+.sampling-source small { grid-column:1/-1; color:#555; }
+.sampling-source label,.sampling-settings label { display:flex; flex-direction:column; gap:5px; font-size:13px; font-weight:bold; }
+.sampling-source input,.sampling-settings input,.sampling-settings select { width:100%; min-width:0; padding:7px; border:1px solid #aab2c2; border-radius:4px; background:white; font:inherit; font-weight:normal; }
+.sampling-metrics { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; margin:14px 0; }
+.sampling-metrics div { border:1px solid #d8dfe9; padding:10px; border-radius:6px; background:#fbfcfe; }
+.sampling-metrics span { display:block; font-size:12px; color:#555; }
+.sampling-metrics strong { display:block; color:#244b9b; font-size:21px; margin-top:4px; }
+.sampling-actions { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin:12px 0; }
+.optimization-section button { padding:7px 11px; border:1px solid #9daac2; border-radius:4px; background:#fff; color:#233c6d; cursor:pointer; font:inherit; }
+.optimization-section button.primary { color:#fff; background:#3A5FCD; border-color:#3A5FCD; }
+.optimization-section button:disabled { opacity:.5; cursor:default; }
+#sampling-status { font-size:13px; min-height:1.2em; }
+.sampling-details { margin:12px 0; border:1px solid #dfe3ea; border-radius:6px; padding:10px; }
+.sampling-details summary { cursor:pointer; color:#243f8f; font-weight:bold; }
+.sampling-scroll { overflow-x:auto; }
+.optimization-section table { border-collapse:collapse; width:100%; font-size:13px; margin:8px 0; }
+.optimization-section th,.optimization-section td { padding:8px; text-align:left; border-bottom:1px solid #e1e5ea; vertical-align:top; }
+.optimization-section th { background:#f4f6fa; white-space:nowrap; }
+.optimization-section td small { display:block; color:#555; font-size:11px; margin-top:3px; line-height:1.25; }
+.sampling-caption { color:#555; font-size:12px; }
+@media(max-width:800px) { .sampling-source,.sampling-settings { grid-template-columns:repeat(2,minmax(0,1fr)); } .sampling-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:480px) { .sampling-source,.sampling-settings { grid-template-columns:1fr; } }
+</style>
+
+<script>
+(() => {
+"use strict";
+const GROUPS = [
+ ["1010","Energy","Energy"],["1510","Materials","Materials"],
+ ["2010","Industrials","Capital Goods"],["2020","Industrials","Commercial & Professional Services"],["2030","Industrials","Transportation"],
+ ["2510","Consumer Discretionary","Automobiles & Components"],["2520","Consumer Discretionary","Consumer Durables & Apparel"],["2530","Consumer Discretionary","Consumer Services"],["2550","Consumer Discretionary","Consumer Discretionary Distribution & Retail"],
+ ["3010","Consumer Staples","Consumer Staples Distribution & Retail"],["3020","Consumer Staples","Food, Beverage & Tobacco"],["3030","Consumer Staples","Household & Personal Products"],
+ ["3510","Health Care","Health Care Equipment & Services"],["3520","Health Care","Pharmaceuticals, Biotechnology & Life Sciences"],
+ ["4010","Financials","Banks"],["4020","Financials","Financial Services"],["4030","Financials","Insurance"],
+ ["4510","Information Technology","Software & Services"],["4520","Information Technology","Technology Hardware & Equipment"],["4530","Information Technology","Semiconductors & Semiconductor Equipment"],
+ ["5010","Communication Services","Telecommunication Services"],["5020","Communication Services","Media & Entertainment"],
+ ["5510","Utilities","Utilities"],["6010","Real Estate","Equity Real Estate Investment Trusts (REITs)"],["6020","Real Estate","Real Estate Management & Development"]
+].map(([code,sector,name])=>({code,sector,name}));
+// Illustrative assignments only; not an authenticated or historical constituent list.
+const DEMO = [
+ ["1010","XOM|Exxon Mobil|NYSE","CVX|Chevron|NYSE"],["1510","FCX|Freeport-McMoRan|NYSE","NEM|Newmont|NYSE"],
+ ["2010","CAT|Caterpillar|NYSE","HON|Honeywell|NASDAQ"],["2020","ACN|Accenture|NYSE","RSG|Republic Services|NYSE"],["2030","UNP|Union Pacific|NYSE","UPS|United Parcel Service|NYSE"],
+ ["2510","F|Ford Motor|NYSE","GM|General Motors|NYSE"],["2520","NKE|Nike|NYSE","DHI|D.R. Horton|NYSE"],["2530","MCD|McDonald's|NYSE","SBUX|Starbucks|NASDAQ"],["2550","AMZN|Amazon|NASDAQ","HD|Home Depot|NYSE"],
+ ["3010","COST|Costco|NASDAQ","KR|Kroger|NYSE"],["3020","KO|Coca-Cola|NYSE","PEP|PepsiCo|NASDAQ"],["3030","PG|Procter & Gamble|NYSE","CL|Colgate-Palmolive|NYSE"],
+ ["3510","UNH|UnitedHealth Group|NYSE","MDT|Medtronic|NYSE"],["3520","PFE|Pfizer|NYSE","MRK|Merck|NYSE"],
+ ["4010","JPM|JPMorgan Chase|NYSE","BAC|Bank of America|NYSE"],["4020","GS|Goldman Sachs|NYSE","MS|Morgan Stanley|NYSE"],["4030","AIG|American International Group|NYSE","MET|MetLife|NYSE"],
+ ["4510","MSFT|Microsoft|NASDAQ","CRM|Salesforce|NYSE"],["4520","AAPL|Apple|NASDAQ","DELL|Dell Technologies|NYSE"],["4530","NVDA|Nvidia|NASDAQ","AMD|Advanced Micro Devices|NASDAQ"],
+ ["5010","VZ|Verizon|NYSE","TMUS|T-Mobile US|NASDAQ"],["5020","GOOG|Alphabet|NASDAQ","NFLX|Netflix|NASDAQ"],
+ ["5510","NEE|NextEra Energy|NYSE","DUK|Duke Energy|NYSE"],["6010","PLD|Prologis|NYSE","O|Realty Income|NYSE"],["6020","CBRE|CBRE Group|NYSE","JLL|Jones Lang LaSalle|NYSE"]
+].flatMap(([group,...entries])=>entries.map(entry=>{const [symbol,company,exchange]=entry.split("|");return {symbol,company,exchange,group,company_id:""};}));
+const $ = id => document.getElementById(id);
+const groupMap = new Map(GROUPS.map(g=>[g.code,g]));
+const canonical = s => String(s ?? "").trim().toLowerCase().replace(/&/g,"and").replace(/[^a-z0-9]/g,"");
+const groupLookup = new Map(GROUPS.flatMap(g=>[[g.code,g.code],[canonical(g.name),g.code]]));
+let universe=DEMO.slice(), source="Demonstration", demo=true, results=[], resultInfo=null, currentPage=0;
+const PAGE_SIZE=25, MAX_PORTFOLIOS=100000;
+const esc = s => String(s ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function parseCSV(text) {
+  const rows=[]; let row=[], cell="", quoted=false;
+  text=String(text).replace(/^\uFEFF/,"");
+  for(let i=0;i<text.length;i++) {
+    const c=text[i];
+    if(quoted){if(c==='"'&&text[i+1]==='"'){cell+='"';i++;}else if(c==='"'){quoted=false;}else{cell+=c;}}
+    else if(c==='"'&&cell===''){quoted=true;}
+    else if(c===','){row.push(cell);cell='';}
+    else if(c==='\n'||c==='\r'){if(c==='\r'&&text[i+1]==='\n')i++;row.push(cell);if(row.some(v=>v.trim()))rows.push(row);row=[];cell='';}
+    else cell+=c;
+  }
+  if(quoted)throw Error("Unclosed quoted field in CSV.");
+  if(cell||row.length){row.push(cell);if(row.some(v=>v.trim()))rows.push(row);}
+  return rows;
+}
+function importUniverse(text) {
+  const rows=parseCSV(text); if(rows.length<2)throw Error("The CSV has no company rows.");
+  const headers=rows.shift().map(canonical);
+  const pos=k=>headers.indexOf(canonical(k));
+  for(const k of ["symbol","company","exchange","industry_group"])if(pos(k)<0)throw Error("Missing CSV column: "+k);
+  const candidates=[]; let skipped=0, duplicates=0;
+  for(const row of rows){
+    const get=k=>String(row[pos(k)]??"").trim();
+    const symbol=get("symbol").toUpperCase(), company=get("company"), exchange=get("exchange").toUpperCase();
+    const group=groupLookup.get(canonical(get("industry_group")));
+    if(!symbol||!company||!group||!['NYSE','NASDAQ'].includes(exchange)){skipped++;continue;}
+    candidates.push({symbol,company,exchange,group,company_id:get("company_id")});
+  }
+  candidates.sort((a,b)=>a.symbol.localeCompare(b.symbol)||a.exchange.localeCompare(b.exchange));
+  const symbols=new Set(), companies=new Set(), accepted=[];
+  for(const c of candidates){const key=c.company_id?"id:"+c.company_id:"name:"+canonical(c.company);if(symbols.has(c.symbol)||companies.has(key)){duplicates++;continue;}symbols.add(c.symbol);companies.add(key);accepted.push(c);}
+  if(!accepted.length)throw Error("No eligible classified NYSE/Nasdaq companies found.");
+  return {accepted,skipped,duplicates};
+}
+function mulberry32(seed){let a=seed>>>0;return()=>{a=(a+0x6D2B79F5)|0;let t=Math.imul(a^(a>>>15),1|a);t=(t+Math.imul(t^(t>>>7),61|t))^t;return((t^(t>>>14))>>>0)/4294967296;};}
+function choose(n,k){if(k>n||k<0)return 0;k=Math.min(k,n-k);let v=1;for(let i=1;i<=k;i++)v=v*(n-k+i)/i;return Math.round(v);}
+function sampleDistinct(values,n,rng){const a=values.slice();for(let i=0;i<n;i++){const j=i+Math.floor(rng()*(a.length-i));[a[i],a[j]]=[a[j],a[i]];}return a.slice(0,n);}
+function combinations(values,n){const out=[];function visit(start,chosen){if(chosen.length===n){out.push(chosen.slice());return;}for(let i=start;i<=values.length-(n-chosen.length);i++){chosen.push(values[i]);visit(i+1,chosen);chosen.pop();}}visit(0,[]);return out;}
+function generate(buckets,n,groupCount,stockDraws,seed){
+  const rng=mulberry32(seed), groups=[...buckets.keys()].sort(), totalGroups=choose(groups.length,n);
+  if(groupCount>totalGroups)throw Error(`Only ${totalGroups.toLocaleString()} distinct industry-group combinations are possible with these filters. Reduce the group combination count.`);
+  let groupSets=[];
+  if(totalGroups<=100000&&groupCount>totalGroups/4){groupSets=sampleDistinct(combinations(groups,n),groupCount,rng);}
+  else{const used=new Set();while(groupSets.length<groupCount){const s=sampleDistinct(groups,n,rng).sort();const key=s.join('|');if(!used.has(key)){used.add(key);groupSets.push(s);}}}
+  const portfolios=[];let short=0;
+  groupSets.forEach((selected,gidx)=>{
+    const lists=selected.map(g=>buckets.get(g));
+    const capacity=lists.reduce((p,list)=>Math.min(Number.MAX_SAFE_INTEGER,p*list.length),1), count=Math.min(stockDraws,capacity);
+    if(count<stockDraws)short+=stockDraws-count;
+    const used=new Set();
+    if(capacity<=100000 && count>capacity/4){
+      const indices=sampleDistinct(Array.from({length:capacity},(_,i)=>i),count,rng);
+      for(const [sidx,initial] of indices.entries()){let k=initial;const holdings=lists.map(list=>{const i=k%list.length;k=Math.floor(k/list.length);return list[i];});portfolios.push({id:portfolios.length+1,groupDraw:gidx+1,stockDraw:sidx+1,holdings});}
+    }else{
+      while(used.size<count){const holdings=lists.map(list=>list[Math.floor(rng()*list.length)]), key=holdings.map(c=>c.symbol).join('|');if(used.has(key))continue;used.add(key);portfolios.push({id:portfolios.length+1,groupDraw:gidx+1,stockDraw:used.size,holdings});}
+    }
+  });
+  return {portfolios,short};
+}
+function eligible(){return universe.filter(c=>($('exchange-filter').value==='ALL'||c.exchange===$('exchange-filter').value)&&($('sector-filter').value==='ALL'||groupMap.get(c.group).sector===$('sector-filter').value)).sort((a,b)=>a.symbol.localeCompare(b.symbol));}
+function makeBuckets(companies){const b=new Map();for(const c of companies){if(!b.has(c.group))b.set(c.group,[]);b.get(c.group).push(c);}return b;}
+function invalidate(){results=[];resultInfo=null;currentPage=0;$('result-panel').hidden=true;$('download-portfolios').disabled=true;$('generated-count').textContent='—';}
+function update(){
+  invalidate();const e=eligible(), b=makeBuckets(e);$('eligible-count').textContent=e.length.toLocaleString();$('eligible-groups').textContent=b.size.toLocaleString();
+  const requested=Number($('group-count').value)*Number($('stock-draws').value);$('requested-count').textContent=Number.isFinite(requested)?requested.toLocaleString():'—';
+  $('group-summary').innerHTML=GROUPS.map(g=>`<tr><td>${esc(g.sector)}</td><td>${esc(g.name)}</td><td>${(b.get(g.code)||[]).length}</td></tr>`).join('');
+  $('sampling-status').textContent='Ready to generate candidate portfolios.';
+}
+function integer(id,min,max){const node=$(id),v=Number(node.value);if(!node.value.trim()||!Number.isInteger(v)||v<min||v>max)throw Error(`Enter a whole number between ${min.toLocaleString()} and ${max.toLocaleString()} for ${node.parentElement.firstChild.textContent.trim().toLowerCase()}.`);return v;}
+function renderPage(){
+  const n=resultInfo.stocks, pageCount=Math.ceil(results.length/PAGE_SIZE), start=currentPage*PAGE_SIZE;
+  $('result-table').querySelector('thead').innerHTML='<tr><th>Portfolio</th><th>Group draw</th>'+Array.from({length:n},(_,i)=>`<th>Stock ${i+1}</th>`).join('')+'</tr>';
+  $('result-table').querySelector('tbody').innerHTML=results.slice(start,start+PAGE_SIZE).map(r=>`<tr><td>${r.id}</td><td>${r.groupDraw}</td>${r.holdings.map(c=>`<td><strong title="${esc(c.company)}">${esc(c.symbol)}</strong><small>${esc(groupMap.get(c.group).name)}</small></td>`).join('')}</tr>`).join('');
+  $('result-page').textContent=`${start+1}–${Math.min(start+PAGE_SIZE,results.length)} of ${results.length.toLocaleString()}`;
+  $('previous-page').disabled=currentPage===0;$('next-page').disabled=currentPage>=pageCount-1;
+}
+function csvCell(v){let s=String(v??'');if(/^[=+\-@\t\r]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"';}
+function downloadCSV(name,rows){const content='\uFEFF'+rows.map(r=>r.map(csvCell).join(',')).join('\r\n');const url=URL.createObjectURL(new Blob([content],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+function portfolioCSV(){const info=resultInfo, n=info.stocks;const header=['Portfolio_ID','Group_Draw','Stock_Draw','Random_Seed','Universe_Source','Universe_As_Of','Sector_Filter','Exchange_Filter','Equal_Weight'];for(let i=1;i<=n;i++)header.push(`Stock_${i}`,`Group_Code_${i}`,`Industry_Group_${i}`);return [header,...results.map(r=>[r.id,r.groupDraw,r.stockDraw,info.seed,info.source,info.date,info.sector,info.exchange,1/n,...r.holdings.flatMap(c=>[c.symbol,c.group,groupMap.get(c.group).name])])];}
+function useDemo(){universe=DEMO.slice();source='Demonstration';demo=true;$('universe-date').value='';$('universe-date').disabled=true;$('universe-file').value='';$('universe-note').textContent=`Demonstration universe: ${universe.length} illustrative companies across 25 industry groups. Not a complete or verified market universe; use only to test sampling.`;update();}
+for(const sector of [...new Set(GROUPS.map(g=>g.sector))]){const option=document.createElement('option');option.value=sector;option.textContent=sector;$('sector-filter').appendChild(option);}
+for(const id of ['sector-filter','exchange-filter','stock-count','random-seed','group-count','stock-draws','universe-date'])$(id).addEventListener('change',update);
+$('demo-reset').addEventListener('click',useDemo);
+$('universe-file').addEventListener('change',async()=>{const file=$('universe-file').files[0];if(!file)return;try{const p=importUniverse(await file.text());universe=p.accepted;source=file.name;demo=false;$('universe-date').disabled=false;$('universe-date').value='';$('universe-note').textContent=`Imported ${file.name}: ${universe.length.toLocaleString()} eligible companies; ${p.duplicates} duplicates removed; ${p.skipped} rows excluded (missing or invalid exchange, company, symbol or group). Deduplication uses company_id when supplied, otherwise normalized company name. Classification and security eligibility are supplied by your CSV, not verified by RiskSnap.`;update();}catch(e){$('universe-file').value='';$('sampling-status').textContent='Import failed: '+e.message+' Previous universe retained.';}});
+$('generate-portfolios').addEventListener('click',()=>{try{
+  invalidate();const n=integer('stock-count',1,25), seed=integer('random-seed',0,4294967295), groupCount=integer('group-count',1,10000), stockDraws=integer('stock-draws',1,10000);
+  if(groupCount*stockDraws>MAX_PORTFOLIOS)throw Error('For this first version, limit the requested portfolios to 100,000.');
+  const date=$('universe-date').value;if(!demo&&!date)throw Error('Enter the effective date of the imported stock universe.');
+  const buckets=makeBuckets(eligible());if(n>buckets.size)throw Error(`Only ${buckets.size} eligible industry groups remain; reduce stocks per portfolio or broaden the filters.`);
+  const output=generate(buckets,n,groupCount,stockDraws,seed);results=output.portfolios;resultInfo={stocks:n,seed,source,date:demo?'Illustrative (undated)':date,sector:$('sector-filter').value,exchange:$('exchange-filter').value};
+  $('generated-count').textContent=results.length.toLocaleString();$('sampling-status').textContent=`Generated ${results.length.toLocaleString()} unique portfolios with ${n} distinct industry groups each.`+(output.short?` ${output.short.toLocaleString()} requested portfolios could not be produced because some group combinations have too few unique stock combinations.`:'');
+  $('result-description').textContent=`${demo?'Illustrative demonstration':'Imported universe: '+source} · ${100/n}% equal initial weight per stock · CSV contains every portfolio.`;
+  $('result-panel').hidden=false;$('download-portfolios').disabled=false;renderPage();
+}catch(e){$('sampling-status').textContent=e.message;}});
+$('download-portfolios').addEventListener('click',()=>{if(results.length)downloadCSV(`RiskSnap-portfolios-${demo?'demo-':''}seed-${resultInfo.seed}.csv`,portfolioCSV());});
+$('download-universe').addEventListener('click',()=>downloadCSV(`RiskSnap-eligible-universe${demo?'-demo':''}.csv`,[['symbol','company','exchange','industry_group','company_id','sector','industry_group_name'],...eligible().map(c=>[c.symbol,c.company,c.exchange,c.group,c.company_id,groupMap.get(c.group).sector,groupMap.get(c.group).name])]));
+$('previous-page').addEventListener('click',()=>{if(currentPage>0){currentPage--;renderPage();}});
+$('next-page').addEventListener('click',()=>{if((currentPage+1)*PAGE_SIZE<results.length){currentPage++;renderPage();}});
+useDemo();
+})();
+</script>
