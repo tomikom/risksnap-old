@@ -56,12 +56,13 @@ title: Portfolio Optimization
     <h2 id="ranking-heading">B. Portfolio Analytics</h2>
     <div class="sampling-settings">
       <div class="ranking-date-field"><label for="ranking-date">Valuation date</label><div class="ranking-date-controls"><input id="ranking-date" type="date" aria-label="Valuation date"><button id="open-ranking-calendar" type="button" aria-label="Open valuation date calendar">Calendar</button></div></div>
-      <label>Risk lookback <select id="ranking-lookback"><option value="25">25 days</option><option value="90" selected>90 days</option><option value="250">250 days</option></select></label>
+      <label>Volatility Risk Look Back <select id="ranking-lookback"><option value="25">25 days</option><option value="90" selected>90 days</option><option value="250">250 days</option></select></label>
       <label>Annual risk-free rate (%) <input id="analytics-rf" type="number" step="0.01" placeholder="Enter USD 1Y rate"></label>
     </div>
     <dialog id="ranking-calendar" aria-labelledby="calendar-month"><div class="calendar-heading"><button id="calendar-prev" type="button" aria-label="Previous month">‹</button><strong id="calendar-month"></strong><button id="calendar-next" type="button" aria-label="Next month">›</button></div><div class="calendar-grid" id="calendar-days"></div><div class="sampling-actions"><button id="calendar-close" type="button">Close</button></div></dialog>
-    <p class="sampling-caption">Generate portfolios in A, select the valuation date, then load a dated market-data snapshot made by portfolio_data.py. All five stocks retain their initial 20% weights (or 1/N if the number of stocks changes). An earlier date does not reconstruct the historical stock universe. Current fundamentals are not used for historical valuation dates.</p>
-    <div class="sampling-actions"><button id="analytics-request" type="button" disabled>Download Data Request CSV</button><label>Market-data snapshot (JSON) <input id="analytics-file" type="file" accept=".json,application/json"></label><button id="analytics-run" class="primary" type="button" disabled>Calculate Portfolio Analytics</button><button id="analytics-download" type="button" disabled>Download Analytics CSV</button></div>
+    <p class="sampling-caption">Generate portfolios in A, enter the valuation date, volatility lookback and risk-free rate, then calculate. EWMA always uses 252-day overlapping annual log returns, 504 weekday prices and alpha = 1/3, independently of the volatility lookback. All stocks receive equal initial weights. Current fundamentals are available for today's valuation only; historical valuations require archived fundamentals. The current stock universe is not reconstructed historically.</p>
+    <div class="sampling-actions"><button id="analytics-run" class="primary" type="button" disabled>Calculate Portfolio Analytics</button><button id="analytics-cancel" type="button" hidden>Cancel</button><button id="analytics-download" type="button" disabled>Download Analytics CSV</button></div>
+    <progress id="analytics-progress" max="100" value="0" hidden style="width:100%" aria-label="Market data collection progress"></progress>
     <div class="sampling-note" id="analytics-status" role="status">Generate candidate portfolios and select a valuation date to begin.</div>
     <div id="analytics-panel" hidden>
       <div class="sampling-actions"><h3>Portfolio results (original generation order)</h3><button id="analytics-close" type="button">Close</button></div>
@@ -328,11 +329,12 @@ $('download-group-counts').addEventListener('click',()=>downloadCSV(`RiskSnap-in
 $('previous-page').addEventListener('click',()=>{if(currentPage>0){currentPage--;renderPage();}});
 $('next-page').addEventListener('click',()=>{if((currentPage+1)*PAGE_SIZE<results.length){currentPage++;renderPage();}});
 let calYear,calMonth;
-let marketSnapshot=null, analyticsRows=[], analyticsPage=0;
+let marketSnapshot=null, analyticsRows=[], analyticsPage=0, analyticsController=null, analyticsRevision=0;
+const PORTFOLIO_DATA_URL='https://surface-203178530029.northamerica-northeast2.run.app/portfolio_data';
 const mean=a=>a.reduce((s,x)=>s+x,0)/a.length;
 const finite=x=>typeof x==='number'&&Number.isFinite(x);
-function resetAnalytics(){analyticsRows=[];analyticsPage=0;$('analytics-panel').hidden=true;$('analytics-download').disabled=true;refreshAnalytics();}
-function refreshAnalytics(){const ready=!!results.length&&!!$('ranking-date').value;$('analytics-request').disabled=!ready;$('analytics-run').disabled=!(ready&&marketSnapshot&&marketSnapshot.valuation_date===$('ranking-date').value&&$('analytics-rf').value.trim()!==''&&Number.isFinite(Number($('analytics-rf').value)));$('analytics-status').textContent=!ready?'Generate candidate portfolios and select a valuation date to begin.':!marketSnapshot?'Download the data request and prepare the dated market-data snapshot.':marketSnapshot.valuation_date!==$('ranking-date').value?'The loaded snapshot is for '+marketSnapshot.valuation_date+'; select the same date or load another snapshot.':`Snapshot loaded: ${marketSnapshot.valuation_date} · ${Object.keys(marketSnapshot.stocks).length.toLocaleString()} stocks. Enter the annual risk-free rate and calculate.`;}
+function resetAnalytics(){analyticsRevision++;if(analyticsController)analyticsController.abort();analyticsRows=[];analyticsPage=0;$('analytics-panel').hidden=true;$('analytics-download').disabled=true;refreshAnalytics();}
+function refreshAnalytics(){const ready=!!results.length&&!!$('ranking-date').value&&$('analytics-rf').value.trim()!==''&&Number.isFinite(Number($('analytics-rf').value));$('analytics-run').disabled=!ready||!!analyticsController;$('analytics-cancel').hidden=!analyticsController;$('analytics-progress').hidden=!analyticsController;if(!analyticsController)$('analytics-status').textContent=ready?'Ready. Click Calculate Portfolio Analytics to retrieve market data automatically.':'Generate portfolios, select a valuation date and enter the risk-free rate.';}
 function ledoitWolfVol(series,n){
   const p=series.length, samples=series.map(s=>s.slice(-n-1).slice(1).map((v,i)=>Math.log(v/s[s.length-n-1+i])));
   const centered=samples.map(s=>{const m=mean(s);return s.map(x=>x-m);});
@@ -353,10 +355,34 @@ function calculateAnalytics(){const n=Number($('ranking-lookback').value),rf=Num
   const complete=analyticsRows.filter(r=>[r.book,r.earn,r.roe,r.buy].every(finite));for(const key of ['book','earn','roe','buy'])percentile(complete,key);for(const r of complete)r.score=mean(r.percentiles);analyticsPage=0;renderAnalytics();$('analytics-panel').hidden=false;$('analytics-download').disabled=false;$('analytics-status').textContent=`${analyticsRows.length.toLocaleString()} portfolios calculated · ${analyticsRows.filter(r=>finite(r.sharpe)).length.toLocaleString()} with Sharpe · ${complete.length.toLocaleString()} with all four value factors · valuation ${marketSnapshot.valuation_date} · price window ends ${marketSnapshot.dates[503]}. Fundamentals: ${marketSnapshot.factor_source||'Source not specified'}. Missing data are shown as dashes.`;
 }
 function renderAnalytics(){const start=analyticsPage*PAGE_SIZE,end=Math.min(start+PAGE_SIZE,analyticsRows.length),fmt=(x,p=false)=>finite(x)?(x*(p?100:1)).toFixed(2)+(p?'%':''):'—';$('analytics-table').querySelector('tbody').innerHTML=analyticsRows.slice(start,end).map(r=>`<tr><td>${r.id}</td><td>${esc(r.symbols.join(', '))}</td><td>${fmt(r.ret,true)}</td><td>${fmt(r.vol,true)}</td><td>${fmt(r.sharpe)}</td><td>${fmt(r.pb)}</td><td>${fmt(r.pe)}</td><td>${fmt(r.roe,true)}</td><td>${fmt(r.buy,true)}</td><td>${fmt(r.score)}</td><td>${esc(r.notes||'Complete')}</td></tr>`).join('');$('analytics-page').textContent=`${start+1}–${end} of ${analyticsRows.length.toLocaleString()}`;$('analytics-prev').disabled=start===0;$('analytics-next').disabled=end===analyticsRows.length;}
-$('analytics-request').addEventListener('click',()=>{const syms=[...new Set(results.flatMap(r=>r.holdings.map(h=>h.symbol)))].sort();downloadCSV('portfolio-data-request.csv',[['symbol','valuation_date'],...syms.map(s=>[s,$('ranking-date').value])]);});
-$('analytics-file').addEventListener('change',async()=>{resetAnalytics();marketSnapshot=null;try{const f=$('analytics-file').files[0];if(f)marketSnapshot=validateSnapshot(JSON.parse(await f.text()));refreshAnalytics();}catch(e){refreshAnalytics();$('analytics-status').textContent=e.message;}});
 for(const id of ['ranking-date','ranking-lookback','analytics-rf'])$(id).addEventListener('change',resetAnalytics);
-$('analytics-run').addEventListener('click',()=>{try{calculateAnalytics();}catch(e){$('analytics-status').textContent='Calculation failed: '+e.message;}});
+$('analytics-cancel').addEventListener('click',()=>{if(analyticsController)analyticsController.abort();});
+$('analytics-run').addEventListener('click',async()=>{
+  if(analyticsController)return;
+  const revision=analyticsRevision, controller=new AbortController(), valuation=$('ranking-date').value, symbols=[...new Set(results.flatMap(p=>p.holdings.map(h=>h.symbol)))].sort();
+  analyticsController=controller;refreshAnalytics();$('analytics-download').disabled=true;$('analytics-panel').hidden=true;let message='';
+  try{
+    if(!marketSnapshot||marketSnapshot.valuation_date!==valuation||!symbols.every(s=>Object.prototype.hasOwnProperty.call(marketSnapshot.stocks,s))) {
+      let header=marketSnapshot&&marketSnapshot.valuation_date===valuation?marketSnapshot:null;
+      const stocks=Object.assign(Object.create(null),header?.stocks||{}),pending=symbols.filter(s=>!Object.prototype.hasOwnProperty.call(stocks,s));
+      for(let i=0;i<pending.length;i+=10){
+        const done=symbols.length-pending.length+i,batch=pending.slice(i,i+10);$('analytics-progress').value=100*done/symbols.length;$('analytics-status').textContent=`Retrieving data: ${done.toLocaleString()} of ${symbols.length.toLocaleString()} unique stocks. Large requests can take a considerable time.`;
+        const response=await fetch(PORTFOLIO_DATA_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({symbols:batch,valuation_date:valuation}),signal:controller.signal});
+        if(!response.ok)throw Error(`Market-data service returned HTTP ${response.status}. Check that the new Cloud Run endpoint is deployed, or try again.`);
+        const data=validateSnapshot(await response.json());if(data.valuation_date!==valuation)throw Error('Server returned a different valuation date.');
+        if(header&&(header.dates.join('|')!==data.dates.join('|')||header.factor_source!==data.factor_source)){marketSnapshot=null;throw Error('Market-data snapshot changed during collection; please calculate again.');}
+        if(!header)header=data;
+        for(const s of batch){if(!Object.prototype.hasOwnProperty.call(data.stocks,s))throw Error(`Server omitted ${s}.`);stocks[s]=data.stocks[s];}
+        marketSnapshot={...header,stocks};
+      }
+      marketSnapshot={...header,stocks};
+    }
+    if(controller.signal.aborted||revision!==analyticsRevision)return;
+    if(!symbols.some(s=>Array.isArray(marketSnapshot.stocks[s]?.prices))){marketSnapshot=null;throw Error('No complete price histories were retrieved. Check the market-data service and try again.');}
+    $('analytics-progress').value=100;$('analytics-status').textContent='Calculating portfolio returns, covariance and value factors…';await new Promise(r=>setTimeout(r,0));if(controller.signal.aborted||revision!==analyticsRevision)return;calculateAnalytics();message=$('analytics-status').textContent;
+  }catch(e){message=controller.signal.aborted?'Calculation cancelled.':'Calculation failed: '+e.message;}
+  finally{analyticsController=null;refreshAnalytics();if(revision===analyticsRevision&&message)$('analytics-status').textContent=message;}
+});
 $('analytics-close').addEventListener('click',()=>{$('analytics-panel').hidden=true;});
 $('analytics-prev').addEventListener('click',()=>{analyticsPage--;renderAnalytics();});$('analytics-next').addEventListener('click',()=>{analyticsPage++;renderAnalytics();});
 $('analytics-download').addEventListener('click',()=>downloadCSV('RiskSnap-portfolio-analytics-'+marketSnapshot.valuation_date+'.csv',[['Portfolio_ID','Holdings','Random_Seed','Universe_As_Of','Valuation_Date','Price_Window_End','Factor_Source','Risk_Lookback_Days','Risk_Free_Rate','EWMA_Annual_Return','Annual_Volatility_LW','Sharpe','P_B','P_E','Book_Yield','Earnings_Yield','ROE','Net_Share_Buyback_Yield','Composite_Value_Score_0_100','Data_Notes'],...analyticsRows.map(r=>[r.id,r.symbols.join(' '),resultInfo.seed,resultInfo.date,marketSnapshot.valuation_date,marketSnapshot.dates[503],marketSnapshot.factor_source,Number($('ranking-lookback').value),Number($('analytics-rf').value)/100,r.ret,r.vol,r.sharpe,r.pb,r.pe,r.book,r.earn,r.roe,r.buy,r.score,r.notes])]));
