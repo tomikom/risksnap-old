@@ -1097,6 +1097,17 @@ div.c {
   text-align: left;
   white-space: normal;
 }
+/* The financing card can appear in a narrow panel on a wide screen. */
+.rs-ai-financials { container-type: inline-size; }
+@container (max-width: 390px) {
+  .rs-ai-financials table { table-layout: fixed; }
+  .rs-ai-financials th, .rs-ai-financials td {
+    padding-inline: 3px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .rs-ai-financials thead th:first-child { width: 32%; }
+}
 .rs-ai-financials tbody tr:nth-child(even) { background: #edf4fb; }
 .rs-ai-financials p { margin: 5px 0 0; font-size: 12px; }
 .rs-ai-financials a { color: #174a7d; }
