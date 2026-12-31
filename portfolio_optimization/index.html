@@ -75,7 +75,13 @@ title: Portfolio Optimization
       <p id="inspect-message" class="sampling-caption" role="status">Calculate Section B or upload a previously downloaded Analytics CSV.</p></div>
     <div id="inspect-panel" class="sampling-details" hidden>
       <div class="sampling-actions"><h3 id="inspect-heading" tabindex="-1">Individual portfolio holdings</h3><button id="inspect-close" type="button">Close</button></div>
-      <p id="inspect-portfolio-metrics"></p>
+      <p><strong>Portfolio EWMA return (annual, EOD-weighted):</strong> <span id="inspect-eod-return"></span></p>
+      <div class="sampling-actions"><label>Saved holdings <select id="inspect-eod-holdings"></select></label></div>
+      <p id="inspect-eod-status" class="sampling-caption" role="status"></p>
+      <div id="inspect-eod-table" class="sampling-scroll" hidden>
+        <table><thead><tr><th>Stock</th><th>Shares</th><th>EOD close</th><th>EOD market value</th><th>EOD weight</th><th>Portfolio Analytics stock EWMA</th><th>EWMA contribution</th></tr></thead><tbody></tbody></table>
+      </div>
+      <p><strong>Portfolio volatility (LW):</strong> <span id="inspect-portfolio-volatility"></span></p>
       <p class="sampling-caption">Ledoit&ndash;Wolf (LW) estimates portfolio volatility by blending the historical covariance matrix with a simpler target. The target assigns every stock the same average variance and assumes zero covariance between stocks. This reduces the influence of noisy historical estimates.</p>
       <p id="inspect-summary" class="sampling-caption"></p>
       <p id="inspect-profile-status" class="sampling-caption" role="status"></p>
@@ -89,19 +95,6 @@ title: Portfolio Optimization
       <div id="inspect-chart" hidden><div class="sampling-actions"><h3 id="inspect-chart-title"></h3><button id="inspect-chart-close" type="button">Close chart</button></div><div id="inspect-chart-body"></div><p class="sampling-caption">Adjusted close (dividend- and split-adjusted); weekday history used for the calculation, including forward-filled non-trading weekdays. USD for US listings.</p></div>
     </div>
     <details class="sampling-details"><summary>Calculation methodology</summary><p class="sampling-caption">Return: weighted average of the stocks’ annual EWMA log returns (252 overlapping annual returns, alpha = 1/3, 504 weekday adjusted closes). Volatility: Ledoit–Wolf shrinkage toward a scaled identity covariance matrix, using aligned daily log returns over the selected lookback, annualized by √252. Sharpe: (EWMA return − annual risk-free rate) / annual volatility. P/B and P/E are reciprocal averages of signed book-to-price and earnings yields; nonpositive aggregate denominators are not meaningful and display blank. ROE and net buyback yield are equal-weight arithmetic averages. The composite is the average of four midrank percentiles (higher book-to-price, earnings yield, ROE and net buyback yield are better), across complete-factor portfolios in this generated set. No missing factor is set to zero; incomplete portfolios stay visible. No ranking or backtesting yet.</p></details>
-  </section>
-  <section class="optimization-section" aria-labelledby="saved-eod-heading">
-    <h2 id="saved-eod-heading">Saved portfolio EWMA</h2>
-    <p>Uses the same EOD data as Portfolio Analytics. Each stock’s weight is its shares × closing price divided by the portfolio’s total EOD market value.</p>
-    <div class="sampling-actions">
-      <label>Saved portfolio <select id="saved-eod-portfolio"></select></label>
-      <button id="saved-eod-calculate" class="primary" type="button">Calculate EOD EWMA</button>
-    </div>
-    <p id="saved-eod-status" role="status"></p>
-    <div id="saved-eod-result" class="sampling-scroll" hidden>
-      <table><thead><tr><th>Stock</th><th>Shares</th><th>EOD close</th><th>EOD market value</th><th>EOD weight</th><th>Annual EWMA</th><th>Contribution</th></tr></thead>
-        <tbody></tbody><tfoot></tfoot></table>
-    </div>
   </section>
 </div>
 
@@ -401,19 +394,9 @@ function calculateAnalytics(){const n=Number($('ranking-lookback').value),rf=Num
   const complete=analyticsRows.filter(r=>[r.book,r.earn,r.roe,r.buy].every(finite));for(const key of ['book','earn','roe','buy'])percentile(complete,key);for(const r of complete)r.score=mean(r.percentiles);analyticsPage=0;renderAnalytics();$('analytics-panel').hidden=false;$('analytics-download').disabled=false;$('analytics-status').textContent=`${analyticsRows.length.toLocaleString()} portfolios calculated · ${analyticsRows.filter(r=>finite(r.sharpe)).length.toLocaleString()} with Sharpe · ${complete.length.toLocaleString()} with all four value factors · valuation ${marketSnapshot.valuation_date} · price window ends ${marketSnapshot.dates[503]}. Fundamentals: ${marketSnapshot.factor_source||'Source not specified'}. Missing data are shown as dashes.`;
 }
 function renderAnalytics(){const start=analyticsPage*PAGE_SIZE,end=Math.min(start+PAGE_SIZE,analyticsRows.length),fmt=(x,p=false)=>finite(x)?(x*(p?100:1)).toFixed(2)+(p?'%':''):'—';$('analytics-table').querySelector('tbody').innerHTML=analyticsRows.slice(start,end).map(r=>`<tr><td>${r.id}</td><td>${esc(r.symbols.join(', '))}</td><td>${fmt(r.ret,true)}</td><td>${fmt(r.vol,true)}</td><td>${fmt(r.sharpe)}</td><td>${fmt(r.pb)}</td><td>${fmt(r.pe)}</td><td>${fmt(r.roe,true)}</td><td>${fmt(r.buy,true)}</td><td>${fmt(r.score)}</td><td>${esc(r.notes||'Complete')}</td></tr>`).join('');$('analytics-page').textContent=`${start+1}–${end} of ${analyticsRows.length.toLocaleString()}`;$('analytics-prev').disabled=start===0;$('analytics-next').disabled=end===analyticsRows.length;updateInspectionOptions();}
-function closeInspection(){profileRequest++;if(inspectController)inspectController.abort();inspectController=null;if(saveController)saveController.abort();saveController=null;inspectedPortfolio=null;$('inspect-save').disabled=false;$('inspect-save-name').value='';$('inspect-save-status').textContent='The downloaded CSV can be loaded with Import CSV on the Correlations page.';$('inspect-panel').hidden=true;$('inspect-chart').hidden=true;}
+function closeInspection(){inspectedPortfolio?.eodController?.abort();profileRequest++;if(inspectController)inspectController.abort();inspectController=null;if(saveController)saveController.abort();saveController=null;inspectedPortfolio=null;$('inspect-save').disabled=false;$('inspect-save-name').value='';$('inspect-save-status').textContent='The downloaded CSV can be loaded with Import CSV on the Correlations page.';$('inspect-panel').hidden=true;$('inspect-chart').hidden=true;}
 function updateInspectionOptions(){const rows=importedAnalytics?.rows||analyticsRows;$('inspect-options').innerHTML=rows.map(r=>`<option value="${r.id}">${esc(r.symbols.join(', '))}</option>`).join('');$('inspect-load').disabled=!rows.length;$('inspect-current').hidden=!importedAnalytics;$('inspect-message').textContent=importedAnalytics?`Loaded CSV: ${importedAnalytics.name} · ${rows.length.toLocaleString()} portfolios. Type or select a portfolio number.`:rows.length?`${rows.length.toLocaleString()} calculated portfolios. Type or select a portfolio number.`:'Calculate Section B or upload a previously downloaded Analytics CSV.';}
-function readAnalyticsCSV(text,name){const rows=parseCSV(text);if(rows.length<2)throw Error('The CSV contains no portfolio rows.');const h=rows.shift().map(s=>s.trim().toLowerCase()),col=k=>h.indexOf(k.toLowerCase());for(const k of ['Portfolio_ID','Holdings','Valuation_Date','Risk_Lookback_Days','Risk_Free_Rate','Price_Window_End'])if(col(k)<0)throw Error('Missing column: '+k);const ids=new Set(),out=[];for(const row of rows){const get=k=>String(row[col(k)]??'').trim(),id=Number(get('Portfolio_ID')),symbols=get('Holdings').split(/[\s,]+/).filter(Boolean),date=get('Valuation_Date'),end=get('Price_Window_End'),n=Number(get('Risk_Lookback_Days')),rf=Number(get('Risk_Free_Rate'));if(!Number.isSafeInteger(id)||id<1||ids.has(id)||!symbols.length||symbols.length>25||new Set(symbols).size!==symbols.length||symbols.some(s=>!/^[A-Z0-9][A-Z0-9.\-]{0,19}$/.test(s))||!/^\d{4}-\d{2}-\d{2}$/.test(date)||!/^\d{4}-\d{2}-\d{2}$/.test(end)||end>date||![25,90,250].includes(n)||!get('Risk_Free_Rate')||!finite(rf))throw Error('Invalid portfolio row: '+get('Portfolio_ID'));ids.add(id);const readMetric = key => {
-    const value = get(key);
-    const number = Number(value);
-    return value !== "" && finite(number) ? number : null;
-  };
-  out.push({
-    id, symbols, date, end, n, rf,
-    ret: readMetric("EWMA_Annual_Return"),
-    vol: readMetric("Annual_Volatility_LW"),
-    sharpe: readMetric("Sharpe")
-  });}return {name,rows:out};}
+function readAnalyticsCSV(text,name){const rows=parseCSV(text);if(rows.length<2)throw Error('The CSV contains no portfolio rows.');const h=rows.shift().map(s=>s.trim().toLowerCase()),col=k=>h.indexOf(k.toLowerCase());for(const k of ['Portfolio_ID','Holdings','Valuation_Date','Risk_Lookback_Days','Risk_Free_Rate','Price_Window_End'])if(col(k)<0)throw Error('Missing column: '+k);const ids=new Set(),out=[];for(const row of rows){const get=k=>String(row[col(k)]??'').trim(),id=Number(get('Portfolio_ID')),symbols=get('Holdings').split(/[\s,]+/).filter(Boolean),date=get('Valuation_Date'),end=get('Price_Window_End'),n=Number(get('Risk_Lookback_Days')),rf=Number(get('Risk_Free_Rate'));if(!Number.isSafeInteger(id)||id<1||ids.has(id)||!symbols.length||symbols.length>25||new Set(symbols).size!==symbols.length||symbols.some(s=>!/^[A-Z0-9][A-Z0-9.\-]{0,19}$/.test(s))||!/^\d{4}-\d{2}-\d{2}$/.test(date)||!/^\d{4}-\d{2}-\d{2}$/.test(end)||end>date||![25,90,250].includes(n)||!get('Risk_Free_Rate')||!finite(rf))throw Error('Invalid portfolio row: '+get('Portfolio_ID'));ids.add(id);const rawVol=get("Annual_Volatility_LW");const vol=rawVol===""?null:Number(rawVol);out.push({id,symbols,date,end,n,rf,vol:finite(vol)&&vol>=0?vol:null});}return {name,rows:out};}
 function stockMetrics(prices,n,rf){if(!Array.isArray(prices)||prices.length!==504||!prices.every(p=>finite(p)&&p>0))return {ret:null,vol:null,sharpe:null};const ret=ewmaAnnual(prices),p=prices.slice(-n-1),r=p.slice(1).map((v,i)=>Math.log(v/p[i])),m=mean(r),vol=Math.sqrt(252*r.reduce((s,x)=>s+(x-m)**2,0)/(n-1));return {ret,vol,sharpe:vol>0?(ret-rf)/vol:null};}
 function inspectFmt(x,p=false){return finite(x)?(x*(p?100:1)).toFixed(2)+(p?'%':''):'—';}
 function buildPortfolioImportRows(name,symbols,budget,quotes){
@@ -435,19 +418,102 @@ async function saveInspectedPortfolio(){
   try{const response=await fetch(PORTFOLIO_QUOTE_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({symbols:v.symbols}),signal:controller.signal});if(!response.ok)throw Error('Quote request failed (HTTP '+response.status+').');const data=await response.json();if(inspectedPortfolio!==v||controller.signal.aborted)return;const quotes=Object.create(null);for(const s of v.symbols){const raw=data.usd_prices?.[s]??(data.currencies?.[s]==='USD'?data.prices?.[s]:null);if(raw!=null)quotes[s]=Number(raw);}const result=buildPortfolioImportRows(name,v.symbols,budget,quotes);downloadCSV(name.replace(/[^a-z0-9_-]/gi,'_')+'.csv',result.rows);$('inspect-save-name').value=name;const money=x=>x.toLocaleString('en-US',{style:'currency',currency:'USD'});status.textContent=`CSV saved: ${name}. Allocated ${money(result.total)}; unallocated ${money(budget-result.total)}. Quotes ${data.timestamp||'latest available'}. In Correlations → Portfolio Analytics, click Import CSV.`;}catch(e){if(inspectedPortfolio===v)status.textContent=controller.signal.aborted?'Quote request timed out. Please try again.':'Unable to save portfolio: '+e.message;}finally{clearTimeout(timer);if(saveController===controller){saveController=null;$('inspect-save').disabled=false;}}
 }
 $('inspect-save').addEventListener('click',saveInspectedPortfolio);
-function renderPortfolioMetrics(row) {
-  const format = (value, percent, digits) => finite(value)
-    ? (value * (percent ? 100 : 1)).toFixed(digits) + (percent ? '%' : '')
-    : 'Unavailable';
-  $('inspect-portfolio-metrics').textContent = [
-    'Portfolio EWMA return (annual): ' + format(row.ret, true, 2),
-    'Portfolio volatility (LW): ' + format(row.vol >= 0 ? row.vol : null, true, 4),
-    'Portfolio Sharpe ratio: ' + format(row.sharpe, false, 4)
-  ].join(' · ');
-}
 function renderInspection(){const v=inspectedPortfolio;if(!v)return;$('inspect-table').querySelector('tbody').innerHTML=v.symbols.map((s,i)=>{const u=universe.find(x=>x.symbol===s),profile=profileCache.get(s)||{},p=v.stocks[s]?.prices,m=stockMetrics(p,v.n,v.rf),fallback=u?.sic_description||groupMap.get(u?.group)?.name||'Industry unavailable';return `<tr><td><strong>${esc(s)}</strong></td><td>${esc(profile.name||u?.company||s)}</td><td>${esc(profile.summary||profile.industry||fallback)}${profile.summary?'':'<small>Industry classification; detailed profile unavailable.</small>'}</td><td>${(100/v.symbols.length).toFixed(2)}%</td><td><button type="button" data-chart-index="${i}" ${m.ret===null?'disabled':''}>Chart</button></td><td>${inspectFmt(m.ret,true)}</td><td>${inspectFmt(m.vol,true)}</td><td>${inspectFmt(m.sharpe)}</td></tr>`;}).join('');}
+function matchingEodPortfolios(symbols) {
+  let saved;
+  try {
+    saved = JSON.parse(localStorage.getItem('RiskSnapSavedPortfolios')) || {};
+  } catch {
+    return [];
+  }
+  const wanted = new Set(symbols);
+  return Object.entries(saved).flatMap(([name, portfolio]) => {
+    const holdings = Object.entries(portfolio?.shares || {})
+      .map(([symbol, shares]) => ({symbol, shares: Number(shares)}))
+      .filter(row => finite(row.shares) && row.shares > 0);
+    return holdings.length === wanted.size && holdings.every(row => wanted.has(row.symbol))
+      ? [{name, holdings}] : [];
+  });
+}
+
+function weightedInspectionEwma(holdings, data) {
+  const rows = holdings.map(({symbol, shares}) => {
+    const close = Number(data.prices?.[data.assets?.indexOf(symbol)]);
+    const rawReturn = data.ewma_returns?.[symbol];
+    const ret = rawReturn == null || rawReturn === '' ? NaN : Number(rawReturn);
+    const value = shares * close;
+    if (!finite(value) || value <= 0 || !finite(ret) || data.missing_ewma?.includes(symbol)) {
+      throw Error('Missing EOD price or EWMA for ' + symbol + '.');
+    }
+    return {symbol, shares, close, value, ret};
+  });
+  const total = rows.reduce((sum, row) => sum + row.value, 0);
+  if (!finite(total) || total <= 0) throw Error('Invalid portfolio market value.');
+  return rows.map(row => ({...row, weight: row.value / total, contribution: row.value / total * row.ret}));
+}
+
+async function showInspectionEodEwma(v = inspectedPortfolio) {
+  if (!v) return;
+  v.eodController?.abort();
+  const controller = new AbortController();
+  v.eodController = controller;
+  const select = $('inspect-eod-holdings');
+  const status = $('inspect-eod-status');
+  const table = $('inspect-eod-table');
+  const output = $('inspect-eod-return');
+  const match = v.eodMatches[select.value];
+  table.hidden = true;
+  output.textContent = 'Unavailable';
+  if (!match) {
+    status.textContent = v.eodMatches.length ? 'Select the saved holdings to use.' : 'Save a portfolio with these same stocks in Correlations → Portfolio Analytics.';
+    return;
+  }
+  status.textContent = 'Loading the latest EOD valuation…';
+  const timer = setTimeout(() => controller.abort(), 45000);
+  const isCurrent = () => inspectedPortfolio === v && v.eodController === controller;
+  try {
+    const response = await fetch(new URL('/correlations_data', PORTFOLIO_DATA_URL), {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({lookback: v.n, equities: v.symbols.join(', '), fx_gold_oil: [], yields: []}),
+      signal: controller.signal
+    });
+    if (!response.ok) throw Error('EOD request failed (HTTP ' + response.status + ').');
+    const data = await response.json();
+    if (!isCurrent()) return;
+    const date = String(data.date || data.as_of || data.ewma_as_of || '').slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw Error('EOD valuation date is unavailable.');
+    const rows = weightedInspectionEwma(match.holdings, data);
+    output.textContent = inspectFmt(rows.reduce((sum, row) => sum + row.contribution, 0), true);
+    table.querySelector('tbody').innerHTML = rows.map(row =>
+      `<tr><td>${esc(row.symbol)}</td><td>${row.shares}</td><td>${row.close}</td><td>${row.value.toFixed(2)}</td><td>${inspectFmt(row.weight,true)}</td><td>${inspectFmt(row.ret,true)}</td><td>${inspectFmt(row.contribution,true)}</td></tr>`
+    ).join('');
+    table.hidden = false;
+    status.textContent = 'EOD ' + date + ' · ' + match.name;
+  } catch (error) {
+    if (isCurrent()) status.textContent = controller.signal.aborted ? 'EOD request timed out.' : error.message;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function loadInspectionEodHoldings(v) {
+  v.eodMatches = matchingEodPortfolios(v.symbols);
+  const select = $('inspect-eod-holdings');
+  select.replaceChildren(new Option('Select saved holdings', ''),
+    ...v.eodMatches.map((match, index) => new Option(match.name, String(index))));
+  select.disabled = !v.eodMatches.length;
+  if (v.eodMatches.length === 1) select.value = '0';
+  showInspectionEodEwma(v);
+}
+
+$('inspect-eod-holdings').addEventListener('change', () => showInspectionEodEwma());
+
 async function loadInspection(){const id=Number($('inspect-id').value.trim()),row=(importedAnalytics?.rows||analyticsRows).find(r=>r.id===id);if(!row){$('inspect-message').textContent='Enter a valid portfolio number from the list.';return;}closeInspection();const token=++profileRequest,controller=new AbortController();inspectController=controller;const saved=!!importedAnalytics, date=saved?row.date:marketSnapshot.valuation_date,end=saved?row.end:marketSnapshot.dates[503],n=saved?row.n:Number($('ranking-lookback').value),rf=saved?row.rf:Number($('analytics-rf').value)/100;const v={id,symbols:row.symbols,date,end,n,rf,stocks:Object.create(null),dates:null};inspectedPortfolio=v;$('inspect-panel').hidden=false;$('inspect-heading').textContent=`Portfolio #${id} — Individual stock analytics`;
-  renderPortfolioMetrics(row);
+  loadInspectionEodHoldings(v);
+  $('inspect-portfolio-volatility').textContent = finite(row.vol) && row.vol >= 0
+    ? (row.vol * 100).toFixed(4) + '%'
+    : 'Unavailable';
   $('inspect-summary').textContent=`Valuation ${date} · price window ends ${end} · volatility ${n} days · risk-free rate ${(rf*100).toFixed(2)}% · ${saved?'Saved CSV settings; stock history retrieved now':'Current Section B results'}`;$('inspect-profile-status').textContent='Loading stocks and company descriptions…';renderInspection();$('inspect-heading').focus();try{if(marketSnapshot?.dates[503]===end){v.dates=marketSnapshot.dates;for(const s of v.symbols)if(Object.prototype.hasOwnProperty.call(marketSnapshot.stocks,s))v.stocks[s]=marketSnapshot.stocks[s];}const pending=v.symbols.filter(s=>!Object.prototype.hasOwnProperty.call(v.stocks,s));for(let i=0;i<pending.length;i+=10){const batch=pending.slice(i,i+10),r=await fetch(PORTFOLIO_DATA_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({symbols:batch,valuation_date:end}),signal:controller.signal});if(!r.ok)throw Error('Price history HTTP '+r.status);const d=validateSnapshot(await r.json());if(d.dates[503]!==end||v.dates&&v.dates.join('|')!==d.dates.join('|'))throw Error('Price history does not match saved window.');if(token!==profileRequest)return;v.dates=d.dates;Object.assign(v.stocks,d.stocks);}renderInspection();}catch(e){if(token!==profileRequest)return;$('inspect-profile-status').textContent='Price history error: '+e.message;return;}try{const pending=v.symbols.filter(s=>!profileCache.has(s));if(pending.length){const r=await fetch(PORTFOLIO_PROFILE_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({symbols:pending}),signal:controller.signal});if(!r.ok)throw Error('HTTP '+r.status);const d=await r.json();if(token!==profileRequest)return;for(const p of d.rows||[])if(pending.includes(p.symbol))profileCache.set(p.symbol,p);}renderInspection();$('inspect-profile-status').textContent='Company profiles: Yahoo Finance, current information. Unavailable descriptions use the industry classification.';}catch(e){if(token===profileRequest)$('inspect-profile-status').textContent='Detailed company profiles unavailable; showing available industry classifications.';}finally{if(token===profileRequest)inspectController=null;}}
 function showStockChart(i){const v=inspectedPortfolio,s=v?.symbols[i],p=v?.stocks[s]?.prices;if(!p||!v.dates)return;const w=850,h=310,l=68,r=20,t=20,b=48,lo=Math.min(...p),hi=Math.max(...p),pad=(hi-lo)*.05||Math.abs(hi)*.01||1,min=lo-pad,max=hi+pad,x=k=>l+(w-l-r)*k/(p.length-1),y=z=>t+(h-t-b)*(max-z)/(max-min),parts=[];for(let j=0;j<=4;j++){const a=min+(max-min)*j/4,yy=y(a);parts.push(`<line x1="${l}" x2="${w-r}" y1="${yy}" y2="${yy}" stroke="#dce3ed"/><text x="${l-8}" y="${yy+4}" text-anchor="end" font-size="12">${a.toFixed(2)}</text>`);}for(const k of [0,126,252,378,503])parts.push(`<text x="${x(k)}" y="${h-18}" text-anchor="${k===0?'start':k===503?'end':'middle'}" font-size="12">${esc(v.dates[k])}</text>`);const line=p.map((z,k)=>`${x(k).toFixed(2)},${y(z).toFixed(2)}`).join(' ');$('inspect-chart-title').textContent=`${s} — Adjusted closing price (USD)`;$('inspect-chart-body').innerHTML=`<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(s)} historical adjusted close chart">${parts.join('')}<polyline points="${line}" fill="none" stroke="#345fba" stroke-width="2"/></svg><p class="sampling-caption">First: $${p[0].toFixed(2)} · Last: $${p[p.length-1].toFixed(2)} · ${esc(v.dates[0])} to ${esc(v.dates[503])}</p>`;$('inspect-chart').hidden=false;$('inspect-chart').scrollIntoView({block:'nearest'});}
 $('inspect-load').addEventListener('click',loadInspection);$('inspect-id').addEventListener('keydown',e=>{if(e.key==='Enter')loadInspection();});$('inspect-close').addEventListener('click',closeInspection);$('inspect-chart-close').addEventListener('click',()=>{$('inspect-chart').hidden=true;});$('inspect-table').addEventListener('click',e=>{const b=e.target.closest('button[data-chart-index]');if(b)showStockChart(Number(b.dataset.chartIndex));});$('inspect-current').addEventListener('click',()=>{closeInspection();importedAnalytics=null;$('inspect-file').value='';updateInspectionOptions();});$('inspect-file').addEventListener('change',async()=>{const f=$('inspect-file').files[0];if(!f)return;try{const parsed=readAnalyticsCSV(await f.text(),f.name);closeInspection();importedAnalytics=parsed;$('inspect-id').value=String(parsed.rows[0].id);updateInspectionOptions();}catch(e){$('inspect-message').textContent='Unable to load CSV: '+e.message;}});
@@ -490,112 +556,6 @@ $('open-ranking-calendar').addEventListener('click',()=>{const v=$('ranking-date
 function shiftMonth(delta){const d=new Date(calYear,calMonth+delta,1);calYear=d.getFullYear();calMonth=d.getMonth();renderCalendar();}
 $('calendar-prev').addEventListener('click',()=>shiftMonth(-1));$('calendar-next').addEventListener('click',()=>shiftMonth(1));$('calendar-close').addEventListener('click',()=>{$('ranking-calendar').close();$('open-ranking-calendar').focus();});
 $('ranking-date').value=torontoToday();
-const savedPortfolioStorageKey = 'RiskSnapSavedPortfolios';
-const savedEodSelect = $('saved-eod-portfolio');
-const savedEodButton = $('saved-eod-calculate');
-const savedEodStatus = $('saved-eod-status');
-const savedEodResult = $('saved-eod-result');
-let savedEodPortfolios = {};
-let savedEodRunning = false;
-
-function refreshSavedEodPortfolios() {
-  const selected = savedEodSelect.value;
-  try {
-    savedEodPortfolios = JSON.parse(localStorage.getItem(savedPortfolioStorageKey)) || {};
-  } catch {
-    savedEodPortfolios = {};
-  }
-  const names = Object.keys(savedEodPortfolios).sort();
-  savedEodSelect.replaceChildren(...names.map(name => new Option(name, name)));
-  if (names.includes(selected)) savedEodSelect.value = selected;
-  savedEodButton.disabled = !names.length;
-  savedEodResult.hidden = true;
-  savedEodStatus.textContent = names.length ? '' : 'Save a portfolio in Portfolio Analytics on this site and browser to load it here.';
-}
-
-function calculateSavedEodRows(holdings, data) {
-  const rows = holdings.map(({symbol, shares}) => {
-    const index = data.assets?.indexOf(symbol) ?? -1;
-    const close = Number(data.prices?.[index]);
-    const rawReturn = data.ewma_returns?.[symbol];
-    const annualReturn = rawReturn == null || rawReturn === '' ? NaN : Number(rawReturn);
-    const value = shares * close;
-    if (!finite(value) || value <= 0 || !finite(annualReturn) || data.missing_ewma?.includes(symbol)) {
-      throw Error('EOD close or EWMA is unavailable for ' + symbol + '.');
-    }
-    return {symbol, shares, close, value, annualReturn};
-  });
-  const total = rows.reduce((sum, row) => sum + row.value, 0);
-  if (!finite(total) || total <= 0) throw Error('Invalid total EOD market value.');
-  for (const row of rows) {
-    row.weight = row.value / total;
-    row.contribution = row.weight * row.annualReturn;
-  }
-  return {rows, total, annualReturn: rows.reduce((sum, row) => sum + row.contribution, 0)};
-}
-
-async function runSavedEodEwma() {
-  if (savedEodRunning) return;
-  const portfolio = Object.hasOwn(savedEodPortfolios, savedEodSelect.value)
-    ? savedEodPortfolios[savedEodSelect.value] : null;
-  const holdings = Object.entries(portfolio?.shares || {})
-    .map(([symbol, shares]) => ({symbol, shares: Number(shares)}))
-    .filter(row => finite(row.shares) && row.shares > 0);
-  savedEodResult.hidden = true;
-  if (!holdings.length || holdings.length > 20) {
-    savedEodStatus.textContent = 'Choose a saved portfolio with 1–20 stock holdings.';
-    return;
-  }
-  savedEodRunning = true;
-  savedEodSelect.disabled = savedEodButton.disabled = true;
-  savedEodStatus.textContent = 'Loading EOD prices and EWMA returns…';
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 45000);
-  try {
-    const response = await fetch(new URL('/correlations_data', PORTFOLIO_DATA_URL), {
-      method: 'POST',
-      headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({
-        lookback: Number($('ranking-lookback').value),
-        equities: holdings.map(row => row.symbol).join(', '),
-        fx_gold_oil: [],
-        yields: []
-      }),
-      signal: controller.signal
-    });
-    if (!response.ok) throw Error('Portfolio Analytics data request failed (HTTP ' + response.status + ').');
-    const data = await response.json();
-    const date = String(data.date || data.as_of || data.ewma_as_of || '').slice(0, 10);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw Error('The EOD valuation date is unavailable.');
-    const result = calculateSavedEodRows(holdings, data);
-    const money = value => value.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
-    const percent = value => (100 * value).toFixed(2) + '%';
-    savedEodResult.querySelector('tbody').innerHTML = result.rows.map(row =>
-      `<tr><td>${esc(row.symbol)}</td><td>${row.shares}</td><td>${row.close}</td><td>${money(row.value)}</td><td>${percent(row.weight)}</td><td>${percent(row.annualReturn)}</td><td>${percent(row.contribution)}</td></tr>`
-    ).join('');
-    savedEodResult.querySelector('tfoot').innerHTML =
-      `<tr><th colspan="3" scope="row">Portfolio total</th><td>${money(result.total)}</td><td>100.00%</td><td></td><td>${percent(result.annualReturn)}</td></tr>`;
-    savedEodStatus.textContent = `EOD ${date} · Annual weighted EWMA ${percent(result.annualReturn)}`;
-    savedEodResult.hidden = false;
-  } catch (error) {
-    savedEodStatus.textContent = controller.signal.aborted ? 'The EOD data request timed out.' : error.message;
-  } finally {
-    clearTimeout(timer);
-    savedEodRunning = false;
-    savedEodSelect.disabled = savedEodButton.disabled = false;
-  }
-}
-
-savedEodSelect.addEventListener('change', () => {
-  savedEodResult.hidden = true;
-  savedEodStatus.textContent = '';
-});
-savedEodButton.addEventListener('click', runSavedEodEwma);
-window.addEventListener('storage', event => {
-  if (event.key === savedPortfolioStorageKey && !savedEodRunning) refreshSavedEodPortfolios();
-});
-refreshSavedEodPortfolios();
-
 useSEC();
 setDefaultRiskFreeRate();
 })();
