@@ -76,6 +76,7 @@ title: Portfolio Optimization
     <div id="inspect-panel" class="sampling-details" hidden>
       <div class="sampling-actions"><h3 id="inspect-heading" tabindex="-1">Individual portfolio holdings</h3><button id="inspect-close" type="button">Close</button></div>
       <p><strong>Portfolio volatility (LW):</strong> <span id="inspect-portfolio-volatility"></span></p>
+      <p class="sampling-caption">Ledoit&ndash;Wolf (LW) estimates portfolio volatility by blending the historical covariance matrix with a simpler target. The target assigns every stock the same average variance and assumes zero covariance between stocks. This reduces the influence of noisy historical estimates.</p>
       <p id="inspect-summary" class="sampling-caption"></p>
       <p id="inspect-profile-status" class="sampling-caption" role="status"></p>
       <div class="sampling-scroll"><table id="inspect-table"><thead><tr><th>Stock</th><th>Company name</th><th>What the company does (current profile)</th><th>Weight</th><th>Chart</th><th>EWMA return (annual)</th><th>Volatility (annual)</th><th>Sharpe</th></tr></thead><tbody></tbody></table></div>
