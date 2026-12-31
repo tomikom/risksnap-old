@@ -55,16 +55,20 @@ title: Portfolio Optimization
   <section class="optimization-section" aria-labelledby="ranking-heading">
     <h2 id="ranking-heading">B. Portfolio Analytics</h2>
     <div class="sampling-settings">
-      <div class="ranking-date-field"><label for="ranking-date">Valuation date</label><div class="ranking-date-controls"><input id="ranking-date" type="date" aria-label="Valuation date"><button id="open-ranking-calendar" type="button" aria-label="Open valuation date calendar">Calendar</button></div></div>
+      <div class="ranking-date-field"><label for="ranking-date">EOD date</label><div class="ranking-date-controls"><input id="ranking-date" type="date" aria-label="EOD date"><button id="open-ranking-calendar" type="button" aria-label="Open EOD date calendar">Calendar</button></div></div>
       <label>Volatility Risk Look Back <select id="ranking-lookback"><option value="25">25 days</option><option value="90" selected>90 days</option><option value="250">250 days</option></select></label>
       <label>Annual risk-free rate (%) — USD 1Y <input id="analytics-rf" type="number" step="0.01" placeholder="Loading USD 1Y rate…"><small id="analytics-rf-note" role="status" aria-live="polite"></small></label>
     </div>
     <dialog id="ranking-calendar" aria-labelledby="calendar-month"><div class="calendar-heading"><button id="calendar-prev" type="button" aria-label="Previous month">‹</button><strong id="calendar-month"></strong><button id="calendar-next" type="button" aria-label="Next month">›</button></div><div class="calendar-grid" id="calendar-days"></div><div class="sampling-actions"><button id="calendar-close" type="button">Close</button></div></dialog>
-    <p class="sampling-caption">Generate portfolios in A, enter the valuation date, volatility lookback and risk-free rate, then calculate. EWMA always uses 252-day overlapping annual log returns, 504 weekday prices and alpha = 1/3, independently of the volatility lookback. All stocks receive equal initial weights. Current fundamentals are available for today's valuation only; historical valuations require archived fundamentals. The current stock universe is not reconstructed historically.</p>
+    <p class="sampling-caption">Generate portfolios in A, enter the EOD date, volatility lookback and risk-free rate, then calculate. The EOD date defaults to the latest completed market close reported by RiskSnap. EWMA always uses 252-day overlapping annual log returns, 504 weekday prices and alpha = 1/3, independently of the volatility lookback. All stocks receive equal initial weights. Current fundamentals are available for today's valuation only; historical valuations require archived fundamentals. The current stock universe is not reconstructed historically.</p>
     <div class="sampling-actions"><button id="analytics-run" class="primary" type="button" disabled>Calculate Portfolio Analytics</button><button id="analytics-cancel" type="button" hidden>Cancel</button><button id="analytics-download" type="button" disabled>Download Analytics CSV</button></div>
     <progress id="analytics-progress" max="100" value="0" hidden style="width:100%" aria-label="Market data collection progress"></progress>
-    <div class="sampling-note" id="analytics-status" role="status">Generate candidate portfolios and select a valuation date to begin.</div>
+    <div class="sampling-note" id="analytics-status" role="status">Generate candidate portfolios and select a EOD date to begin.</div>
     <div id="analytics-panel" hidden>
+      <h3>Top 10 portfolios by Sharpe</h3>
+      <p class="sampling-caption">Ranks candidates using their equal-weight results from this run.</p>
+      <p id="top-sharpe-empty" hidden>No candidates have a calculable Sharpe ratio.</p>
+      <div class="sampling-scroll"><table><thead><tr><th>Rank</th><th>Portfolio</th><th>Holdings</th><th>EWMA return</th><th>Volatility (LW)</th><th>Sharpe</th><th>Optimize</th></tr></thead><tbody id="top-sharpe-rows"></tbody></table></div>
       <div class="sampling-actions"><h3>Portfolio results (original generation order)</h3><button id="analytics-close" type="button">Close</button></div>
       <div class="sampling-scroll"><table id="analytics-table"><thead><tr><th>Portfolio</th><th>Holdings</th><th>EWMA return</th><th>Volatility (LW)</th><th>Sharpe</th><th>P/B</th><th>P/E</th><th>ROE</th><th>Net buyback yield</th><th>Composite value score / 100</th><th>Data notes</th></tr></thead><tbody></tbody></table></div>
       <div class="sampling-actions"><button id="analytics-prev" type="button">Previous</button><span id="analytics-page"></span><button id="analytics-next" type="button">Next</button></div>
@@ -75,11 +79,13 @@ title: Portfolio Optimization
       <p id="inspect-message" class="sampling-caption" role="status">Calculate Section B or upload a previously downloaded Analytics CSV.</p></div>
     <div id="inspect-panel" class="sampling-details" hidden>
       <div class="sampling-actions"><h3 id="inspect-heading" tabindex="-1">Individual portfolio holdings</h3><button id="inspect-close" type="button">Close</button></div>
+      <div id="inspect-saved-eod">
       <p><strong>Portfolio EWMA return (annual, EOD-weighted):</strong> <span id="inspect-eod-return"></span> · <strong>Portfolio volatility (LW):</strong> <span id="inspect-portfolio-volatility"></span> · <strong>Portfolio Sharpe ratio:</strong> <span id="inspect-eod-sharpe"></span></p>
       <div class="sampling-actions"><label>Saved holdings <select id="inspect-eod-holdings"></select></label></div>
       <p id="inspect-eod-status" class="sampling-caption" role="status"></p>
       <div id="inspect-eod-table" class="sampling-scroll" hidden>
         <table><thead><tr><th>Stock</th><th>Shares</th><th>EOD close</th><th>EOD market value</th><th>EOD weight</th><th>Portfolio Analytics stock EWMA</th><th>EWMA contribution</th></tr></thead><tbody></tbody></table>
+      </div>
       </div>
       <p class="sampling-caption">Ledoit&ndash;Wolf (LW) estimates portfolio volatility by blending the historical covariance matrix with a simpler target. The target assigns every stock the same average variance and assumes zero covariance between stocks. This reduces the influence of noisy historical estimates.</p>
       <p id="inspect-summary" class="sampling-caption"></p>
@@ -91,6 +97,17 @@ title: Portfolio Optimization
         <p class="sampling-caption">Uses the latest available USD market quotes, not adjusted historical prices. The amount is divided equally among the stocks, rounded down to whole shares. Book cost is the resulting shares × quote; unallocated cash is not imported. This is a hypothetical portfolio, not a record of trades.</p>
         <div class="sampling-actions"><button id="inspect-save" class="primary" type="button">Save Portfolio</button></div><p id="inspect-save-status" class="sampling-caption" role="status" aria-live="polite">The downloaded CSV can be loaded with Import CSV on the Correlations page.</p>
       </div>
+      <section class="sampling-details" aria-labelledby="step-c-heading">
+        <h3 id="step-c-heading" tabindex="-1">C. Optimize portfolio weights</h3>
+        <p class="sampling-caption">Maximize Sharpe using the selected portfolio’s stocks, annual EWMA returns and Ledoit–Wolf covariance. Weights total 100% with no short selling. A stock can receive 0% or 100%. Both columns use the same covariance, returns and risk-free rate.</p>
+        <button id="step-c-run" type="button" class="primary" disabled>Optimize Weights</button>
+        <p id="step-c-status" class="sampling-caption" role="status"></p>
+        <div id="step-c-result" class="sampling-scroll" hidden>
+          <table><thead><tr><th>Stock</th><th id="step-c-weight-basis">Current EOD weight</th><th>Optimized weight</th></tr></thead><tbody id="step-c-weights"></tbody></table>
+          <table><thead><tr><th>Metric</th><th id="step-c-metric-basis">Current EOD weights</th><th>Optimized weights</th></tr></thead><tbody id="step-c-metrics"></tbody></table>
+          <button id="step-c-export" type="button">Download Excel Verification CSV</button>
+        </div>
+      </section>
       <div id="inspect-chart" hidden><div class="sampling-actions"><h3 id="inspect-chart-title"></h3><button id="inspect-chart-close" type="button">Close chart</button></div><div id="inspect-chart-body"></div><p class="sampling-caption">Adjusted close (dividend- and split-adjusted); weekday history used for the calculation, including forward-filled non-trading weekdays. USD for US listings.</p></div>
     </div>
     <details class="sampling-details"><summary>Calculation methodology</summary><p class="sampling-caption">Return: weighted average of the stocks’ annual EWMA log returns (252 overlapping annual returns, alpha = 1/3, 504 weekday adjusted closes). Volatility: Ledoit–Wolf shrinkage toward a scaled identity covariance matrix, using aligned daily log returns over the selected lookback, annualized by √252. Sharpe: (EWMA return − annual risk-free rate) / annual volatility. P/B and P/E are reciprocal averages of signed book-to-price and earnings yields; nonpositive aggregate denominators are not meaningful and display blank. ROE and net buyback yield are equal-weight arithmetic averages. The composite is the average of four midrank percentiles (higher book-to-price, earnings yield, ROE and net buyback yield are better), across complete-factor portfolios in this generated set. No missing factor is set to zero; incomplete portfolios stay visible. No ranking or backtesting yet.</p></details>
@@ -368,19 +385,25 @@ function torontoToday(){const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'A
 function riskFreeRateForDate(rates,target){let best=null;for(const [date,rate] of rates){if(date<=target&&(!best||date>best.date))best={date,rate};}return best;}
 async function loadUsdOneYearRates(){if(usdOneYearRates)return usdOneYearRates;if(!usdOneYearPromise){usdOneYearPromise=(async()=>{const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),30000);try{const response=await fetch(USD_YIELD_ENDPOINT,{signal:controller.signal});if(!response.ok)throw Error('HTTP '+response.status);const data=await response.json(),rates=new Map();for(const row of data.rows||[]){const d=String(row.Date||row.date||'').slice(0,10),raw=row['1Y'];if(raw==null||String(raw).trim()==='')continue;const r=Number(raw);if(/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(r))rates.set(d,r);}if(!rates.size)throw Error('No USD 1Y yields returned');return usdOneYearRates=rates;}finally{clearTimeout(timer);usdOneYearPromise=null;}})();}return usdOneYearPromise;}
 function applyRiskFreeRate(target){const match=usdOneYearRates&&riskFreeRateForDate(usdOneYearRates,target);rateAsOf=match?.date||'';$('analytics-rf').value=match?String(match.rate):'';$('analytics-rf-note').textContent=match?`USD 1Y Treasury yield as of ${match.date} (editable).`:'USD 1Y yield unavailable for this date; enter a rate manually.';return !!match;}
-async function setDefaultRiskFreeRate(){const id=++rateRequest;rateManual=false;rateAsOf='';$('analytics-rf').value='';$('analytics-rf-note').textContent='Loading USD 1Y Treasury yield…';resetAnalytics();const date=$('ranking-date').value;if(!date){$('analytics-rf-note').textContent='Select a valuation date.';return;}try{await loadUsdOneYearRates();if(id!==rateRequest||rateManual)return;applyRiskFreeRate(date);}catch(e){if(id!==rateRequest||rateManual)return;$('analytics-rf-note').textContent='USD 1Y yield unavailable; enter a rate manually.';}refreshAnalytics();}
+async function setDefaultRiskFreeRate(){const id=++rateRequest;rateManual=false;rateAsOf='';$('analytics-rf').value='';$('analytics-rf-note').textContent='Loading USD 1Y Treasury yield…';resetAnalytics();const date=$('ranking-date').value;if(!date){$('analytics-rf-note').textContent='Select a EOD date.';return;}try{await loadUsdOneYearRates();if(id!==rateRequest||rateManual)return;applyRiskFreeRate(date);}catch(e){if(id!==rateRequest||rateManual)return;$('analytics-rf-note').textContent='USD 1Y yield unavailable; enter a rate manually.';}refreshAnalytics();}
 const mean=a=>a.reduce((s,x)=>s+x,0)/a.length;
 const finite=x=>typeof x==='number'&&Number.isFinite(x);
 function resetAnalytics(){analyticsRevision++;if(analyticsController)analyticsController.abort();closeInspection();analyticsRows=[];analyticsPage=0;$('analytics-panel').hidden=true;$('analytics-download').disabled=true;updateInspectionOptions();refreshAnalytics();}
-function refreshAnalytics(){const ready=!!results.length&&!!$('ranking-date').value&&$('analytics-rf').value.trim()!==''&&Number.isFinite(Number($('analytics-rf').value));$('analytics-run').disabled=!ready||!!analyticsController;$('analytics-cancel').hidden=!analyticsController;$('analytics-progress').hidden=!analyticsController;if(!analyticsController)$('analytics-status').textContent=ready?'Ready. Click Calculate Portfolio Analytics to retrieve market data automatically.':'Generate portfolios, select a valuation date and enter the risk-free rate.';}
-function ledoitWolfVol(series,n){
+function refreshAnalytics(){const ready=!!results.length&&!!$('ranking-date').value&&$('analytics-rf').value.trim()!==''&&Number.isFinite(Number($('analytics-rf').value));$('analytics-run').disabled=!ready||!!analyticsController;$('analytics-cancel').hidden=!analyticsController;$('analytics-progress').hidden=!analyticsController;if(!analyticsController)$('analytics-status').textContent=ready?'Ready. Click Calculate Portfolio Analytics to retrieve market data automatically.':'Generate portfolios, select a EOD date and enter the risk-free rate.';}
+function ledoitWolfCovariance(series,n){
   const p=series.length, samples=series.map(s=>s.slice(-n-1).slice(1).map((v,i)=>Math.log(v/s[s.length-n-1+i])));
   const centered=samples.map(s=>{const m=mean(s);return s.map(x=>x-m);});
   const cov=centered.map(a=>centered.map(b=>mean(a.map((x,i)=>x*b[i]))));
   const mu=mean(cov.map((r,i)=>r[i]));let delta=0,beta=0;
   for(let i=0;i<p;i++)for(let j=0;j<p;j++){delta+=(cov[i][j]-(i===j?mu:0))**2;beta+=mean(centered[i].map((x,k)=>x*x*centered[j][k]**2))-cov[i][j]**2;}
   beta=Math.max(0,beta/n);const shrink=delta>0?Math.min(1,beta/delta):0;
-  let variance=0;for(let i=0;i<p;i++)for(let j=0;j<p;j++)variance+=((1-shrink)*cov[i][j]+(i===j?shrink*mu:0))/(p*p);
+  return cov.map((row,i)=>row.map((value,j)=>(1-shrink)*value+(i===j?shrink*mu:0)));
+}
+function ledoitWolfVol(series,n){
+  const covariance=ledoitWolfCovariance(series,n);
+  const p=covariance.length;
+  let variance=0;
+  for(let i=0;i<p;i++)for(let j=0;j<p;j++)variance+=covariance[i][j]/(p*p);
   return Math.sqrt(Math.max(0,252*variance));
 }
 function ewmaAnnual(prices){let a=Math.log(prices[252]/prices[0]);for(let i=253;i<504;i++)a+=(Math.log(prices[i]/prices[i-252])-a)/3;return a;}
@@ -390,8 +413,31 @@ function calculateAnalytics(){const n=Number($('ranking-lookback').value),rf=Num
   analyticsRows=results.map(pf=>{const symbols=pf.holdings.map(h=>h.symbol),ss=symbols.map(s=>byStock.get(s)),notes=[];const missing=ss.map((s,i)=>s.prices?null:symbols[i]).filter(Boolean);let ret=null,vol=null,sharpe=null;if(missing.length)notes.push('History: '+missing.join(', '));else{ret=mean(ss.map(s=>s.ret));vol=ledoitWolfVol(ss.map(s=>s.prices),n);if(vol>0)sharpe=(ret-rf)/vol;else notes.push('Zero volatility');}
     function factor(key,label){const absent=ss.map((s,i)=>finite(s[key])?null:symbols[i]).filter(Boolean);if(absent.length){notes.push(label+': '+absent.join(', '));return null;}return mean(ss.map(s=>s[key]));}
     const book=factor('book_yield','Book'),earn=factor('earnings_yield','Earnings'),roe=factor('roe','ROE'),buy=factor('net_buyback_yield','Buyback');return {id:pf.id,symbols,ret,vol,sharpe,book,earn,pb:book>0?1/book:null,pe:earn>0?1/earn:null,roe,buy,score:null,notes:notes.join('; '),percentiles:[]};});
-  const complete=analyticsRows.filter(r=>[r.book,r.earn,r.roe,r.buy].every(finite));for(const key of ['book','earn','roe','buy'])percentile(complete,key);for(const r of complete)r.score=mean(r.percentiles);analyticsPage=0;renderAnalytics();$('analytics-panel').hidden=false;$('analytics-download').disabled=false;$('analytics-status').textContent=`${analyticsRows.length.toLocaleString()} portfolios calculated · ${analyticsRows.filter(r=>finite(r.sharpe)).length.toLocaleString()} with Sharpe · ${complete.length.toLocaleString()} with all four value factors · valuation ${marketSnapshot.valuation_date} · price window ends ${marketSnapshot.dates[503]}. Fundamentals: ${marketSnapshot.factor_source||'Source not specified'}. Missing data are shown as dashes.`;
+  const complete=analyticsRows.filter(r=>[r.book,r.earn,r.roe,r.buy].every(finite));for(const key of ['book','earn','roe','buy'])percentile(complete,key);for(const r of complete)r.score=mean(r.percentiles);analyticsPage=0;renderTopSharpe();renderAnalytics();$('analytics-panel').hidden=false;$('analytics-download').disabled=false;$('analytics-status').textContent=`${analyticsRows.length.toLocaleString()} portfolios calculated · ${analyticsRows.filter(r=>finite(r.sharpe)).length.toLocaleString()} with Sharpe · ${complete.length.toLocaleString()} with all four value factors · valuation ${marketSnapshot.valuation_date} · price window ends ${marketSnapshot.dates[503]}. Fundamentals: ${marketSnapshot.factor_source||'Source not specified'}. Missing data are shown as dashes.`;
 }
+function topSharpeCandidates(rows) {
+  return rows.filter(row => finite(row.sharpe))
+    .sort((a,b) => b.sharpe - a.sharpe || a.id - b.id).slice(0,10);
+}
+function renderTopSharpe() {
+  const top = topSharpeCandidates(analyticsRows);
+  $('top-sharpe-empty').hidden = !!top.length;
+  $('top-sharpe-rows').innerHTML = top.map((row,i) =>
+    `<tr><td>${i+1}</td><th scope="row">#${row.id}</th><td>${esc(row.symbols.join(', '))}</td><td>${inspectFmt(row.ret,true)}</td><td>${inspectFmt(row.vol,true)}</td><td>${row.sharpe.toFixed(4)}</td><td><button type="button" data-optimize-id="${row.id}">Optimize #${row.id}</button></td></tr>`
+  ).join('');
+}
+$('top-sharpe-rows').addEventListener('click', async event => {
+  const button = event.target.closest('button[data-optimize-id]');
+  if (!button) return;
+  importedAnalytics = null;
+  $('inspect-file').value = '';
+  $('inspect-id').value = button.dataset.optimizeId;
+  const loadingInspection = loadInspection(true);
+  const candidate = inspectedPortfolio;
+  await runStepC();
+  if (inspectedPortfolio === candidate) $('step-c-heading').focus();
+  await loadingInspection;
+});
 function renderAnalytics(){const start=analyticsPage*PAGE_SIZE,end=Math.min(start+PAGE_SIZE,analyticsRows.length),fmt=(x,p=false)=>finite(x)?(x*(p?100:1)).toFixed(2)+(p?'%':''):'—';$('analytics-table').querySelector('tbody').innerHTML=analyticsRows.slice(start,end).map(r=>`<tr><td>${r.id}</td><td>${esc(r.symbols.join(', '))}</td><td>${fmt(r.ret,true)}</td><td>${fmt(r.vol,true)}</td><td>${fmt(r.sharpe)}</td><td>${fmt(r.pb)}</td><td>${fmt(r.pe)}</td><td>${fmt(r.roe,true)}</td><td>${fmt(r.buy,true)}</td><td>${fmt(r.score)}</td><td>${esc(r.notes||'Complete')}</td></tr>`).join('');$('analytics-page').textContent=`${start+1}–${end} of ${analyticsRows.length.toLocaleString()}`;$('analytics-prev').disabled=start===0;$('analytics-next').disabled=end===analyticsRows.length;updateInspectionOptions();}
 function closeInspection(){inspectedPortfolio?.eodController?.abort();profileRequest++;if(inspectController)inspectController.abort();inspectController=null;if(saveController)saveController.abort();saveController=null;inspectedPortfolio=null;$('inspect-save').disabled=false;$('inspect-save-name').value='';$('inspect-save-status').textContent='The downloaded CSV can be loaded with Import CSV on the Correlations page.';$('inspect-panel').hidden=true;$('inspect-chart').hidden=true;}
 function updateInspectionOptions(){const rows=importedAnalytics?.rows||analyticsRows;$('inspect-options').innerHTML=rows.map(r=>`<option value="${r.id}">${esc(r.symbols.join(', '))}</option>`).join('');$('inspect-load').disabled=!rows.length;$('inspect-current').hidden=!importedAnalytics;$('inspect-message').textContent=importedAnalytics?`Loaded CSV: ${importedAnalytics.name} · ${rows.length.toLocaleString()} portfolios. Type or select a portfolio number.`:rows.length?`${rows.length.toLocaleString()} calculated portfolios. Type or select a portfolio number.`:'Calculate Section B or upload a previously downloaded Analytics CSV.';}
@@ -451,9 +497,159 @@ function weightedInspectionEwma(holdings, data) {
   return rows.map(row => ({...row, weight: row.value / total, contribution: row.value / total * row.ret}));
 }
 
+function allocationMetrics(weights, returns, covariance, riskFree) {
+  const ret = weights.reduce((sum, weight, i) => sum + weight * returns[i], 0);
+  const variance = weights.reduce((sum, weight, i) =>
+    sum + weight * covariance[i].reduce((row, value, j) => row + value * weights[j], 0), 0);
+  const vol = Math.sqrt(Math.max(0, variance));
+  return {ret, vol, sharpe: vol > 0 ? (ret - riskFree) / vol : null};
+}
+
+function maximizeLongOnlySharpe(returns, covariance, riskFree) {
+  const excess = returns.map(ret => ret - riskFree);
+  if (covariance.some((row, i) => !finite(row[i]) || row[i] <= 0)) {
+    throw Error('Every holding needs positive volatility to optimize Sharpe.');
+  }
+  if (Math.max(...excess) <= 0) {
+    // Portfolio volatility is at most the weighted sum of individual volatilities.
+    // With nonpositive excess returns, a best single-stock Sharpe is optimal.
+    const best = excess.reduce((winner, gain, i) =>
+      gain / Math.sqrt(covariance[i][i]) > excess[winner] / Math.sqrt(covariance[winner][winner])
+        ? i : winner, 0);
+    return excess.map((_, i) => Number(i === best));
+  }
+
+  // Minimize x'Σx / 2 − excess'x over x ≥ 0, then normalize x to sum to one.
+  // Coordinate updates solve each quadratic subproblem exactly.
+  const x = excess.map(() => 0);
+  const gradient = excess.map(gain => -gain);
+  const tolerance = 1e-9 * Math.max(...excess.map(Math.abs));
+  for (let pass = 0; pass < 10000; pass++) {
+    for (let i = 0; i < x.length; i++) {
+      const next = Math.max(0, x[i] - gradient[i] / covariance[i][i]);
+      const change = next - x[i];
+      x[i] = next;
+      for (let j = 0; j < x.length; j++) gradient[j] += covariance[j][i] * change;
+    }
+    const converged = gradient.every((g, i) => x[i] > 0 ? Math.abs(g) <= tolerance : g >= -tolerance);
+    if (converged) {
+      const sum = x.reduce((total, value) => total + value, 0);
+      if (finite(sum) && sum > 0) return x.map(value => value / sum);
+      break;
+    }
+  }
+  throw Error('The optimizer could not verify convergence for this covariance matrix.');
+}
+
+function resetStepC() {
+  $('step-c-run').disabled = true;
+  $('step-c-result').hidden = true;
+  $('step-c-status').textContent = '';
+}
+
+async function runStepC() {
+  const v = inspectedPortfolio;
+  const eod = v?.eodAllocation;
+  if (!eod || $('step-c-run').disabled) return;
+  const status = $('step-c-status');
+  $('step-c-run').disabled = true;
+  $('step-c-result').hidden = true;
+  v.optimization = null;
+  status.textContent = 'Preparing optimization inputs…';
+  const controller = v.eodController;
+  const timer = setTimeout(() => controller.abort(), 60000);
+  const isCurrent = () => inspectedPortfolio === v && v.eodAllocation === eod;
+  try {
+    const symbols = eod.rows.map(row => row.symbol);
+    const history = new Map();
+    let dates = null;
+    for (let i = 0; !eod.prices && i < symbols.length; i += 10) {
+      const batch = symbols.slice(i, i + 10);
+      const response = await fetch(PORTFOLIO_DATA_URL, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({symbols: batch, valuation_date: eod.date}),
+        signal: controller.signal
+      });
+      if (!response.ok) throw Error('Price history request failed (HTTP ' + response.status + ').');
+      const snapshot = validateSnapshot(await response.json());
+      if (!isCurrent()) return;
+      if (snapshot.dates[503] !== eod.date || (dates && dates.some((date, j) => date !== snapshot.dates[j]))) {
+        throw Error('Price history dates do not align with the EOD valuation.');
+      }
+      dates = snapshot.dates;
+      for (const symbol of batch) {
+        const prices = snapshot.stocks[symbol]?.prices;
+        if (!Array.isArray(prices) || prices.length !== dates.length || !prices.every(p => finite(p) && p > 0)) {
+          throw Error('Incomplete price history for ' + symbol + '.');
+        }
+        history.set(symbol, prices);
+      }
+    }
+    const covariance = ledoitWolfCovariance(eod.prices || symbols.map(symbol => history.get(symbol)), v.n)
+      .map(row => row.map(value => 252 * value));
+    const returns = eod.rows.map(row => row.ret);
+    const current = eod.rows.map(row => row.weight);
+    const optimized = maximizeLongOnlySharpe(returns, covariance, v.rf);
+    const before = allocationMetrics(current, returns, covariance, v.rf);
+    const after = allocationMetrics(optimized, returns, covariance, v.rf);
+    if (!finite(after.sharpe) || (finite(before.sharpe) && after.sharpe < before.sharpe - 1e-8)) {
+      throw Error('A valid maximum Sharpe allocation could not be verified.');
+    }
+    v.optimization = {symbols, returns, current, optimized, covariance, before, after, eodDate: eod.date};
+    $('step-c-weight-basis').textContent = eod.prices ? 'Equal weight' : 'Current EOD weight';
+    $('step-c-metric-basis').textContent = eod.prices ? 'Equal weights' : 'Current EOD weights';
+    $('step-c-weights').innerHTML = symbols.map((symbol, i) =>
+      `<tr><th scope="row">${esc(symbol)}</th><td>${inspectFmt(current[i],true)}</td><td>${inspectFmt(optimized[i],true)}</td></tr>`
+    ).join('');
+    $('step-c-metrics').innerHTML = [
+      ['Annual EWMA return', 'ret', true, 2],
+      ['Annual Ledoit–Wolf volatility', 'vol', true, 4],
+      ['Sharpe ratio', 'sharpe', false, 4]
+    ].map(([label, key, percent, decimals]) => {
+      const format = value => finite(value) ? (value * (percent ? 100 : 1)).toFixed(decimals) + (percent ? '%' : '') : 'Unavailable';
+      return `<tr><th scope="row">${label}</th><td>${format(before[key])}</td><td>${format(after[key])}</td></tr>`;
+    }).join('');
+    status.textContent = `EOD ${eod.date} · ${v.n}-day covariance · annual risk-free rate ${inspectFmt(v.rf,true)}`;
+    $('step-c-result').hidden = false;
+  } catch (error) {
+    if (isCurrent()) status.textContent = controller.signal.aborted ? 'Price history request timed out. Reload the saved holdings to retry.' : error.message;
+  } finally {
+    clearTimeout(timer);
+    if (isCurrent()) $('step-c-run').disabled = controller.signal.aborted;
+  }
+}
+
+function exportStepC() {
+  const v = inspectedPortfolio;
+  const result = v?.optimization;
+  if (!result) return;
+  const {symbols, returns, current, optimized, covariance, before, after, eodDate} = result;
+  downloadCSV(`RiskSnap-PF-${v.id}-Step-C-${eodDate}.csv`, [
+    ['Symbol', 'Annual_EWMA', v.eodAllocation.prices ? 'Equal_Weight' : 'Current_EOD_Weight', 'Optimized_Weight'],
+    ...symbols.map((symbol, i) => [symbol, returns[i], current[i], optimized[i]]),
+    [],
+    ['Annual_LW_Covariance', ...symbols],
+    ...covariance.map((row, i) => [symbols[i], ...row]),
+    [],
+    ['Metric', 'Current', 'Optimized'],
+    ['Annual_EWMA', before.ret, after.ret],
+    ['Annual_LW_Volatility', before.vol, after.vol],
+    ['Sharpe', before.sharpe ?? '', after.sharpe],
+    ['Annual_Risk_Free_Rate', v.rf],
+    ['Covariance_Lookback_Days', v.n],
+    ['EOD_Date', eodDate]
+  ]);
+}
+
+$('step-c-run').addEventListener('click', runStepC);
+$('step-c-export').addEventListener('click', exportStepC);
+
 async function showInspectionEodEwma(v = inspectedPortfolio) {
   if (!v) return;
   v.eodController?.abort();
+  v.eodAllocation = v.optimization = null;
+  resetStepC();
   const controller = new AbortController();
   v.eodController = controller;
   const select = $('inspect-eod-holdings');
@@ -483,7 +679,7 @@ async function showInspectionEodEwma(v = inspectedPortfolio) {
     const data = await response.json();
     if (!isCurrent()) return;
     const date = String(data.date || data.as_of || data.ewma_as_of || '').slice(0, 10);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw Error('EOD valuation date is unavailable.');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw Error('EOD EOD date is unavailable.');
     const rows = weightedInspectionEwma(match.holdings, data);
     const annualReturn = rows.reduce((sum, row) => sum + row.contribution, 0);
     output.textContent = inspectFmt(annualReturn, true);
@@ -495,6 +691,8 @@ async function showInspectionEodEwma(v = inspectedPortfolio) {
     ).join('');
     table.hidden = false;
     status.textContent = 'EOD ' + date + ' · ' + match.name;
+    v.eodAllocation = {date, rows};
+    $('step-c-run').disabled = false;
   } catch (error) {
     if (isCurrent()) status.textContent = controller.signal.aborted ? 'EOD request timed out.' : error.message;
   } finally {
@@ -514,8 +712,21 @@ function loadInspectionEodHoldings(v) {
 
 $('inspect-eod-holdings').addEventListener('change', () => showInspectionEodEwma());
 
-async function loadInspection(){const id=Number($('inspect-id').value.trim()),row=(importedAnalytics?.rows||analyticsRows).find(r=>r.id===id);if(!row){$('inspect-message').textContent='Enter a valid portfolio number from the list.';return;}closeInspection();const token=++profileRequest,controller=new AbortController();inspectController=controller;const saved=!!importedAnalytics, date=saved?row.date:marketSnapshot.valuation_date,end=saved?row.end:marketSnapshot.dates[503],n=saved?row.n:Number($('ranking-lookback').value),rf=saved?row.rf:Number($('analytics-rf').value)/100;const v={id,symbols:row.symbols,date,end,n,rf,vol:row.vol,stocks:Object.create(null),dates:null};inspectedPortfolio=v;$('inspect-panel').hidden=false;$('inspect-heading').textContent=`Portfolio #${id} — Individual stock analytics`;
-  loadInspectionEodHoldings(v);
+async function loadInspection(useCandidate = false){const id=Number($('inspect-id').value.trim()),row=(importedAnalytics?.rows||analyticsRows).find(r=>r.id===id);if(!row){$('inspect-message').textContent='Enter a valid portfolio number from the list.';return;}closeInspection();const token=++profileRequest,controller=new AbortController();inspectController=controller;const saved=!!importedAnalytics, date=saved?row.date:marketSnapshot.valuation_date,end=saved?row.end:marketSnapshot.dates[503],n=saved?row.n:Number($('ranking-lookback').value),rf=saved?row.rf:Number($('analytics-rf').value)/100;const v={id,symbols:row.symbols,date,end,n,rf,vol:row.vol,stocks:Object.create(null),dates:null};inspectedPortfolio=v;$('inspect-panel').hidden=false;$('inspect-heading').textContent=`Portfolio #${id} — Individual stock analytics`;
+  $('inspect-saved-eod').hidden = useCandidate === true;
+  if (useCandidate === true) {
+    resetStepC();
+    const prices = v.symbols.map(symbol => marketSnapshot.stocks[symbol].prices);
+    v.eodController = new AbortController();
+    v.eodAllocation = {
+      date: v.end,
+      prices,
+      rows: v.symbols.map((symbol,i) => ({symbol, weight: 1 / v.symbols.length, ret: ewmaAnnual(prices[i])}))
+    };
+    $('step-c-run').disabled = false;
+  } else {
+    loadInspectionEodHoldings(v);
+  }
   $('inspect-portfolio-volatility').textContent = finite(row.vol) && row.vol >= 0
     ? (row.vol * 100).toFixed(4) + '%'
     : 'Unavailable';
@@ -538,7 +749,7 @@ $('analytics-run').addEventListener('click',async()=>{
         const done=symbols.length-pending.length+i,batch=pending.slice(i,i+10);$('analytics-progress').value=100*done/symbols.length;$('analytics-status').textContent=`Retrieving data: ${done.toLocaleString()} of ${symbols.length.toLocaleString()} unique stocks. Large requests can take a considerable time.`;
         const response=await fetch(PORTFOLIO_DATA_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({symbols:batch,valuation_date:valuation}),signal:controller.signal});
         if(!response.ok)throw Error(`Market-data service returned HTTP ${response.status}. Check that the new Cloud Run endpoint is deployed, or try again.`);
-        const data=validateSnapshot(await response.json());if(data.valuation_date!==valuation)throw Error('Server returned a different valuation date.');
+        const data=validateSnapshot(await response.json());if(data.valuation_date!==valuation)throw Error('Server returned a different EOD date.');
         if(header&&(header.dates.join('|')!==data.dates.join('|')||header.factor_source!==data.factor_source)){marketSnapshot=null;throw Error('Market-data snapshot changed during collection; please calculate again.');}
         if(!header)header=data;
         for(const s of batch){if(!Object.prototype.hasOwnProperty.call(data.stocks,s))throw Error(`Server omitted ${s}.`);stocks[s]=data.stocks[s];}
@@ -560,8 +771,33 @@ function renderCalendar(){const first=new Date(calYear,calMonth,1),last=new Date
 $('open-ranking-calendar').addEventListener('click',()=>{const v=$('ranking-date').value,now=new Date();calYear=v?Number(v.slice(0,4)):now.getFullYear();calMonth=v?Number(v.slice(5,7))-1:now.getMonth();renderCalendar();$('ranking-calendar').showModal();});
 function shiftMonth(delta){const d=new Date(calYear,calMonth+delta,1);calYear=d.getFullYear();calMonth=d.getMonth();renderCalendar();}
 $('calendar-prev').addEventListener('click',()=>shiftMonth(-1));$('calendar-next').addEventListener('click',()=>shiftMonth(1));$('calendar-close').addEventListener('click',()=>{$('ranking-calendar').close();$('open-ranking-calendar').focus();});
-$('ranking-date').value=torontoToday();
+async function loadDefaultEodDate() {
+  const input = $('ranking-date');
+  const status = $('analytics-status');
+  const initialRateRequest = rateRequest;
+  status.textContent = 'Loading the latest completed market close…';
+  try {
+    const response = await fetch(new URL('/correlations_data', PORTFOLIO_DATA_URL), {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({lookback: 25, equities: 'SPY', fx_gold_oil: [], yields: []}),
+      signal: AbortSignal.timeout(30000)
+    });
+    if (!response.ok) throw Error('EOD date request failed.');
+    const data = await response.json();
+    const date = String(data.date || data.as_of || data.ewma_as_of || '').slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date > torontoToday()) throw Error('Invalid EOD date.');
+    if (input.value || rateRequest !== initialRateRequest) return;
+    input.value = date;
+    await setDefaultRiskFreeRate();
+  } catch {
+    if (!input.value && rateRequest === initialRateRequest) {
+      status.textContent = 'Latest EOD date unavailable. Select an EOD date to continue.';
+    }
+  }
+}
+
 useSEC();
-setDefaultRiskFreeRate();
+loadDefaultEodDate();
 })();
 </script>
