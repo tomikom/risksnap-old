@@ -75,13 +75,12 @@ title: Portfolio Optimization
       <p id="inspect-message" class="sampling-caption" role="status">Calculate Section B or upload a previously downloaded Analytics CSV.</p></div>
     <div id="inspect-panel" class="sampling-details" hidden>
       <div class="sampling-actions"><h3 id="inspect-heading" tabindex="-1">Individual portfolio holdings</h3><button id="inspect-close" type="button">Close</button></div>
-      <p><strong>Portfolio EWMA return (annual, EOD-weighted):</strong> <span id="inspect-eod-return"></span></p>
+      <p><strong>Portfolio EWMA return (annual, EOD-weighted):</strong> <span id="inspect-eod-return"></span> · <strong>Portfolio volatility (LW):</strong> <span id="inspect-portfolio-volatility"></span> · <strong>Portfolio Sharpe ratio:</strong> <span id="inspect-eod-sharpe"></span></p>
       <div class="sampling-actions"><label>Saved holdings <select id="inspect-eod-holdings"></select></label></div>
       <p id="inspect-eod-status" class="sampling-caption" role="status"></p>
       <div id="inspect-eod-table" class="sampling-scroll" hidden>
         <table><thead><tr><th>Stock</th><th>Shares</th><th>EOD close</th><th>EOD market value</th><th>EOD weight</th><th>Portfolio Analytics stock EWMA</th><th>EWMA contribution</th></tr></thead><tbody></tbody></table>
       </div>
-      <p><strong>Portfolio volatility (LW):</strong> <span id="inspect-portfolio-volatility"></span></p>
       <p class="sampling-caption">Ledoit&ndash;Wolf (LW) estimates portfolio volatility by blending the historical covariance matrix with a simpler target. The target assigns every stock the same average variance and assumes zero covariance between stocks. This reduces the influence of noisy historical estimates.</p>
       <p id="inspect-summary" class="sampling-caption"></p>
       <p id="inspect-profile-status" class="sampling-caption" role="status"></p>
@@ -464,6 +463,8 @@ async function showInspectionEodEwma(v = inspectedPortfolio) {
   const match = v.eodMatches[select.value];
   table.hidden = true;
   output.textContent = 'Unavailable';
+  const sharpe = $('inspect-eod-sharpe');
+  sharpe.textContent = 'Unavailable';
   if (!match) {
     status.textContent = v.eodMatches.length ? 'Select the saved holdings to use.' : 'Save a portfolio with these same stocks in Correlations → Portfolio Analytics.';
     return;
@@ -484,7 +485,11 @@ async function showInspectionEodEwma(v = inspectedPortfolio) {
     const date = String(data.date || data.as_of || data.ewma_as_of || '').slice(0, 10);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw Error('EOD valuation date is unavailable.');
     const rows = weightedInspectionEwma(match.holdings, data);
-    output.textContent = inspectFmt(rows.reduce((sum, row) => sum + row.contribution, 0), true);
+    const annualReturn = rows.reduce((sum, row) => sum + row.contribution, 0);
+    output.textContent = inspectFmt(annualReturn, true);
+    if (finite(v.vol) && v.vol > 0 && finite(v.rf)) {
+      sharpe.textContent = ((annualReturn - v.rf) / v.vol).toFixed(4);
+    }
     table.querySelector('tbody').innerHTML = rows.map(row =>
       `<tr><td>${esc(row.symbol)}</td><td>${row.shares}</td><td>${row.close}</td><td>${row.value.toFixed(2)}</td><td>${inspectFmt(row.weight,true)}</td><td>${inspectFmt(row.ret,true)}</td><td>${inspectFmt(row.contribution,true)}</td></tr>`
     ).join('');
@@ -509,7 +514,7 @@ function loadInspectionEodHoldings(v) {
 
 $('inspect-eod-holdings').addEventListener('change', () => showInspectionEodEwma());
 
-async function loadInspection(){const id=Number($('inspect-id').value.trim()),row=(importedAnalytics?.rows||analyticsRows).find(r=>r.id===id);if(!row){$('inspect-message').textContent='Enter a valid portfolio number from the list.';return;}closeInspection();const token=++profileRequest,controller=new AbortController();inspectController=controller;const saved=!!importedAnalytics, date=saved?row.date:marketSnapshot.valuation_date,end=saved?row.end:marketSnapshot.dates[503],n=saved?row.n:Number($('ranking-lookback').value),rf=saved?row.rf:Number($('analytics-rf').value)/100;const v={id,symbols:row.symbols,date,end,n,rf,stocks:Object.create(null),dates:null};inspectedPortfolio=v;$('inspect-panel').hidden=false;$('inspect-heading').textContent=`Portfolio #${id} — Individual stock analytics`;
+async function loadInspection(){const id=Number($('inspect-id').value.trim()),row=(importedAnalytics?.rows||analyticsRows).find(r=>r.id===id);if(!row){$('inspect-message').textContent='Enter a valid portfolio number from the list.';return;}closeInspection();const token=++profileRequest,controller=new AbortController();inspectController=controller;const saved=!!importedAnalytics, date=saved?row.date:marketSnapshot.valuation_date,end=saved?row.end:marketSnapshot.dates[503],n=saved?row.n:Number($('ranking-lookback').value),rf=saved?row.rf:Number($('analytics-rf').value)/100;const v={id,symbols:row.symbols,date,end,n,rf,vol:row.vol,stocks:Object.create(null),dates:null};inspectedPortfolio=v;$('inspect-panel').hidden=false;$('inspect-heading').textContent=`Portfolio #${id} — Individual stock analytics`;
   loadInspectionEodHoldings(v);
   $('inspect-portfolio-volatility').textContent = finite(row.vol) && row.vol >= 0
     ? (row.vol * 100).toFixed(4) + '%'
