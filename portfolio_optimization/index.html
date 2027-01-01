@@ -569,12 +569,10 @@ function renderInspectionOptions() {
   const select = $('inspect-options');
   const placeholder = new Option('Select a portfolio', '');
   placeholder.disabled = true;
-  placeholder.hidden = Boolean(ranked);
   select.replaceChildren(placeholder, ...rows.map(r => {
     const sharpe = ranked ? ` · Sharpe ${inspectFmt(r.sharpe)}` : '';
     return new Option(`#${r.id}${sharpe} · ${r.symbols.join(', ')}`, String(r.id));
   }));
-  select.size = ranked ? Math.min(rows.length, 10) : 1;
   select.selectedIndex = 0;
   select.disabled = !rows.length;
   $('inspect-sort').hidden = !importedAnalytics;
