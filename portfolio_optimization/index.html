@@ -218,7 +218,12 @@ body > nav > ul > li.dropdown > button.dropbtn { color:#0000ff !important; backg
         <div id="step-c-result" class="sampling-scroll" hidden>
           <table><thead><tr><th>Stock</th><th id="step-c-weight-basis">Current EOD weight</th><th>Optimized weight</th></tr></thead><tbody id="step-c-weights"></tbody></table>
           <table><thead><tr><th>Metric</th><th id="step-c-metric-basis">Current EOD weights</th><th>Optimized weights</th></tr></thead><tbody id="step-c-metrics"></tbody></table>
-          <button id="step-c-export" type="button">Download Excel Verification CSV</button>
+          <div class="sampling-actions">
+            <button id="step-c-portfolio-export" class="primary" type="button">Download Optimized Portfolio CSV</button>
+            <button id="step-c-export" type="button">Download Excel Verification CSV</button>
+          </div>
+          <p class="sampling-caption">Uses the target USD amount above and omits zero-weight holdings. Import the optimized portfolio CSV in Correlations → Portfolio Analytics.</p>
+          <p id="step-c-export-status" class="sampling-caption" role="status"></p>
         </div>
       </section>
       <div id="inspect-chart" hidden><div class="sampling-actions"><h3 id="inspect-chart-title"></h3><button id="inspect-chart-close" type="button">Close chart</button></div><div id="inspect-chart-body"></div><p class="sampling-caption">Adjusted close (dividend- and split-adjusted); weekday history used for the calculation, including forward-filled non-trading weekdays. USD for US listings.</p></div>
@@ -822,6 +827,8 @@ async function runStepC() {
       return `<tr><th scope="row">${label}</th><td>${format(before[key])}</td><td>${format(after[key])}</td></tr>`;
     }).join('');
     status.textContent = `EOD ${eod.date} · ${v.n}-day covariance · annual risk-free rate ${inspectFmt(v.rf,true)}`;
+    $('step-c-export-status').textContent = '';
+    $('step-c-portfolio-export').disabled = false;
     $('step-c-result').hidden = false;
   } catch (error) {
     if (isCurrent()) status.textContent = controller.signal.aborted ? 'Price history request timed out. Reload the saved holdings to retry.' : error.message;
@@ -853,7 +860,84 @@ function exportStepC() {
   ]);
 }
 
+async function optimizedExportPrices(v, result, symbols, signal) {
+  if (!v.eodAllocation.prices) {
+    return {prices: new Map(v.eodAllocation.rows.map(row => [row.symbol, row.close])), adjusted: false};
+  }
+
+  try {
+    const {data} = await fetchPortfolioEod({...v, symbols}, signal);
+    return {prices: new Map(data.assets.map((symbol, i) => [symbol, data.prices[i]])), adjusted: false};
+  } catch (error) {
+    if (signal.aborted) throw error;
+  }
+
+  // A past EOD can be outside the latest Portfolio Analytics price snapshot.
+  const response = await fetch(new URL('/stress_history', PORTFOLIO_DATA_URL), {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({symbols, start_date: result.eodDate, end_date: result.eodDate}),
+    signal
+  });
+  if (!response.ok) throw Error('Historical EOD price request failed (HTTP ' + response.status + ').');
+  const data = await response.json();
+  const index = data.dates?.indexOf(result.eodDate) ?? -1;
+  if (index < 0) throw Error('No historical price data for EOD ' + result.eodDate + '.');
+  return {prices: new Map(symbols.map(symbol => [symbol, data.prices_usd?.[symbol]?.[index]])), adjusted: true};
+}
+
+function optimizedPortfolioRows(name, holdings, budget, prices) {
+  const rows = holdings.map(({symbol, weight}) => {
+    const close = Number(prices.get(symbol));
+    if (!finite(close) || close <= 0) throw Error('Missing EOD price for ' + symbol + '.');
+    const shares = (budget * weight / close).toFixed(12);
+    if (!/^\d+\.\d{12}$/.test(shares) || Number(shares) <= 0) {
+      throw Error('Cannot export a positive fractional share count for ' + symbol + '.');
+    }
+    return [name, symbol, shares, (Number(shares) * close).toFixed(2)];
+  });
+  return [['portfolio_name', 'symbol', 'shares', 'book_cost_usd'], ...rows];
+}
+
+async function exportOptimizedPortfolio() {
+  const v = inspectedPortfolio;
+  const result = v?.optimization;
+  const button = $('step-c-portfolio-export');
+  if (!result || button.disabled) return;
+  const status = $('step-c-export-status');
+  const budget = Number($('inspect-save-amount').value);
+  if (!finite(budget) || budget <= 0 || budget > Number.MAX_SAFE_INTEGER / 100) {
+    status.textContent = 'Enter a positive target USD amount above.';
+    return;
+  }
+  const holdings = result.symbols.map((symbol, i) => ({symbol, weight: result.optimized[i]}))
+    .filter(row => row.weight > 0);
+  const base = $('inspect-save-name').value.trim() || `PF_${v.id}_${result.eodDate}`;
+  const name = base.slice(0, 50).trimEnd() + '_Optimized';
+  if (/^[=+\-@\t\r]/.test(name) || /[\r\n]/.test(name)) {
+    status.textContent = 'Enter a valid portfolio name above.';
+    return;
+  }
+
+  const isCurrent = () => inspectedPortfolio === v && v.optimization === result;
+  button.disabled = true;
+  status.textContent = 'Retrieving prices for EOD ' + result.eodDate + '…';
+  try {
+    const {prices, adjusted} = await optimizedExportPrices(v, result, holdings.map(row => row.symbol),
+      AbortSignal.any([v.eodController.signal, AbortSignal.timeout(45000)]));
+    if (!isCurrent()) return;
+    const rows = optimizedPortfolioRows(name, holdings, budget, prices);
+    downloadCSV(name.replace(/[^a-z0-9_-]/gi, '_') + '.csv', rows);
+    status.textContent = `CSV downloaded · EOD ${result.eodDate} · ${holdings.length} holdings · ${adjusted ? 'Historical adjusted closes' : 'Portfolio Analytics EOD prices'}.`;
+  } catch (error) {
+    if (isCurrent()) status.textContent = 'Unable to export optimized portfolio: ' + error.message;
+  } finally {
+    if (isCurrent()) button.disabled = false;
+  }
+}
+
 $('step-c-run').addEventListener('click', runStepC);
+$('step-c-portfolio-export').addEventListener('click', exportOptimizedPortfolio);
 $('step-c-export').addEventListener('click', exportStepC);
 
 async function showInspectionEodEwma(v = inspectedPortfolio) {
