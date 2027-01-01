@@ -1,7 +1,114 @@
----
-layout: portfolio_optimization-template
-title: Portfolio Optimization
----
+<!DOCTYPE html>
+<html>
+	<head>
+	<!-- Global site tag (gtag.js) - Google Analytics -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=UA-162894652-1"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+
+  gtag('config', 'UA-162894652-1');
+</script>
+
+	<!-- begin verification added 09 Jan 2018-->
+	<meta name="google-site-verification" content="kO9DAjiPgMvebkKvDvBeeIEj8IFRIKbyZF115wiSvyw" />
+    <meta charset="UTF-8">
+	<!-- end verification added 09 Jan 2018 -->
+		<title>Portfolio Optimization</title>
+
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+
+		<!-- link to main stylesheet -->
+        <link rel="stylesheet" href="https://use.fontawesome.com/releases/v5.5.0/css/all.css" integrity="sha384-B4dIYHKNBt8Bc12p+WXckhzcICo0wtJAoU8YZTY5qE0Id1GSseTk6S+L3BlXeVIU" crossorigin="anonymous">
+        <!-- link rel="stylesheet" type="text/css" href="http://maxcdn.bootstrapcdn.com/font-awesome/4.1.0/css/font-awesome.min.css" -->
+			<link rel="stylesheet" type="text/css" href="/css/main.css">
+			<style>
+			  nav .menufont,
+			  nav .dropbtn {
+			    font-weight: 400 !important;
+			  }
+			  /* Slightly strengthen the visible navigation row without enlarging
+			     the home icon or the Risk dropdown contents. */
+			  nav > ul > li:not(:first-child) > .menufont,
+			  nav > ul > li > .dropbtn {
+			    font-size: 17px !important;
+			    font-weight: 600 !important;
+			  }
+			  @media (max-width: 700px) {
+			    nav > ul > li:not(:first-child) > .menufont,
+			    nav > ul > li > .dropbtn {
+			      font-size: 14px !important;
+			    }
+			  }
+			</style>
+        <!-- Global site tag (gtag.js) - Google Analytics -->
+        <script async src="https://www.googletagmanager.com/gtag/js?id=UA-111540481-1"></script>
+        <script>
+          window.dataLayer = window.dataLayer || [];
+          function gtag(){dataLayer.push(arguments);}
+          gtag('js', new Date());
+
+          gtag('config', 'UA-111540481-1');
+        </script>
+		<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+	<style>
+/* Shared navigation: yellow through orange to red. */
+body > nav {
+  background: linear-gradient(90deg, #ffe45c 0%, #ffab36 50%, #ef5350 100%) !important;
+  border-bottom: 1px solid #c9a900;
+}
+body > nav > ul {
+  background: transparent !important;
+}
+body > nav > ul > li.dropdown > button.dropbtn { color:#0000ff !important; background:transparent !important; border:0 !important; box-shadow:none !important; }
+</style>
+</head>
+	<body>
+        <img alt="risksnap-icon" src="/images/RiskSnap.png" style="width:125px; height:auto;" />
+		<nav>
+    		<ul>
+                <li><a class="menufont" href="/"><i class="fas fa-home fa-2x" aria-hidden="true"></i></a></li>
+  			    <li class="dropdown">
+                  <button class="dropbtn">Risk</button>
+                  <div class="dropdown-content">
+					<a class="menufont" href="/netting">Portfolio</a>
+                    <a class="menufont" href="/metrics">Metrics</a>
+					<a class="menufont" href="/marketriskfactors">Market</a>
+					<a class="menufont" href="/structuredproducts">Structured Products</a>
+					<a class="menufont" href="/regulations">Regulations</a>
+					<a class="menufont" href="/resources">Resources</a>
+                    <a class="menufont" href="/newsworthy">Newsworthy</a>
+                  </div>
+                </li>
+				<li><a class="menufont" href="/products">Solutions</a></li>
+				
+				<li><a class="menufont" href="/rates_and_inflation">Rates and Inflation</a></li>
+				<li><a class="menufont" href="/foreignexchange">Foreign Exchange, Gold and Oil</a></li>
+				<li><a class="menufont" href="/equities">Equities and Futures</a></li>
+				<li><a class="menufont" href="/correlations" style="color:#0000FF !important; font-weight:bold;">Correlations, Portfolios</a></li>
+				<li><a class="menufont" href="/portfolio_optimization">Portfolio Optimization</a></li>
+				<li><a class="menufont" href="/historical_var">Historical Var</a></li>
+				<li><a class="menufont" href="/dispersion">Dispersion Index</a></li>
+				<li><a class="menufont" href="/stockselection">Stock Selection</a></li>
+				<li><a class="menufont" href="/options">Options &amp; Strategies, 0DTE</a></li>
+				<li><a class="menufont" href="/binaries">Binary Options</a></li>
+                <li><a class="menufont" href="/gamma">Gamma</a></li>
+				<li><a class="menufont" href="/surface">Surface</a></li>
+				<li><a class="menufont" href="/contact">Contact</a></li>
+    		</ul>
+		</nav>
+		<div class="page-content">
+            <style>
+.portfolio_optimization-page-title {
+    color: white;
+    text-align: center;
+    background-color: #3A5FCD;
+    margin: 0 0 14px 0;
+}
+</style>
+
+<h1 class="portfolio_optimization-page-title">Portfolio Optimization</h1>
 <div class="text-section optimization-page">
   <section class="optimization-section" aria-labelledby="sampling-heading">
     <h2 id="sampling-heading">A. Portfolio Description</h2>
@@ -73,9 +180,14 @@ title: Portfolio Optimization
       <div class="sampling-scroll"><table id="analytics-table"><thead><tr><th>Portfolio</th><th>Holdings</th><th>Equal-weight EWMA return</th><th>Volatility (LW)</th><th>Sharpe</th><th>P/B</th><th>P/E</th><th>ROE</th><th>Net buyback yield</th><th>Composite value score / 100</th><th>Data notes</th></tr></thead><tbody></tbody></table></div>
       <div class="sampling-actions"><button id="analytics-prev" type="button">Previous</button><span id="analytics-page"></span><button id="analytics-next" type="button">Next</button></div>
     </div>
-    <div class="sampling-details"><h3>Load an individual portfolio</h3><div class="sampling-actions"><label for="inspect-id">Portfolio #</label><input id="inspect-id" type="text" inputmode="numeric" list="inspect-options" value="1" style="width:110px" autocomplete="off"><datalist id="inspect-options"></datalist><button id="inspect-load" type="button">Load Portfolio</button><label>Upload Analytics CSV <input id="inspect-file" type="file" accept=".csv,text/csv"></label><button id="inspect-current" type="button" hidden>Use current results</button></div>
+    <div class="sampling-details"><h3>Load an individual portfolio</h3><div class="sampling-actions"><label for="inspect-id">Portfolio #</label><input id="inspect-id" type="text" inputmode="numeric" placeholder="e.g. 1" style="width:110px" autocomplete="off"><button id="inspect-load" type="button">Load Portfolio</button><label>Upload Analytics CSV <input id="inspect-file" type="file" accept=".csv,text/csv"></label><button id="inspect-current" type="button" hidden>Use current results</button></div>
       <p class="sampling-caption">If Portfolio Analytics (Section B) has already been calculated during the current session, simply enter the portfolio number and click <strong>Load Portfolio</strong>. No CSV download or upload is required. If you have uploaded a CSV, click Use current results to return to the current calculations.</p>
       <p class="sampling-caption">To retrieve results from a previous session, upload the previously downloaded Analytics CSV, enter the portfolio number and click <strong>Load Portfolio</strong>.</p>
+      <div class="sampling-actions">
+        <label for="inspect-options">Browse portfolios</label>
+        <select id="inspect-options" style="max-width:100%" disabled></select>
+        <button id="inspect-sort" type="button" hidden>Show by Sharpe</button>
+      </div>
       <p id="inspect-message" class="sampling-caption" role="status">Calculate Section B or upload a previously downloaded Analytics CSV.</p></div>
     <div id="inspect-panel" class="sampling-details" hidden>
       <div class="sampling-actions"><h3 id="inspect-heading" tabindex="-1">Individual portfolio holdings</h3><button id="inspect-close" type="button">Close</button></div>
@@ -432,6 +544,7 @@ $('top-sharpe-rows').addEventListener('click', async event => {
   if (!button) return;
   importedAnalytics = null;
   $('inspect-file').value = '';
+  updateInspectionOptions();
   $('inspect-id').value = button.dataset.optimizeId;
   const loadingInspection = loadInspection(true);
   const candidate = inspectedPortfolio;
@@ -441,7 +554,51 @@ $('top-sharpe-rows').addEventListener('click', async event => {
 });
 function renderAnalytics(){const start=analyticsPage*PAGE_SIZE,end=Math.min(start+PAGE_SIZE,analyticsRows.length),fmt=(x,p=false)=>finite(x)?(x*(p?100:1)).toFixed(2)+(p?'%':''):'—';$('analytics-table').querySelector('tbody').innerHTML=analyticsRows.slice(start,end).map(r=>`<tr><td>${r.id}</td><td>${esc(r.symbols.join(', '))}</td><td>${fmt(r.ret,true)}</td><td>${fmt(r.vol,true)}</td><td>${fmt(r.sharpe)}</td><td>${fmt(r.pb)}</td><td>${fmt(r.pe)}</td><td>${fmt(r.roe,true)}</td><td>${fmt(r.buy,true)}</td><td>${fmt(r.score)}</td><td>${esc(r.notes||'Complete')}</td></tr>`).join('');$('analytics-page').textContent=`${start+1}–${end} of ${analyticsRows.length.toLocaleString()}`;$('analytics-prev').disabled=start===0;$('analytics-next').disabled=end===analyticsRows.length;updateInspectionOptions();}
 function closeInspection(){inspectedPortfolio?.eodController?.abort();profileRequest++;if(inspectController)inspectController.abort();inspectController=null;if(saveController)saveController.abort();saveController=null;inspectedPortfolio=null;$('inspect-save').disabled=false;$('inspect-save-name').value='';$('inspect-save-status').textContent='The downloaded CSV can be loaded with Import CSV on the Correlations page.';$('inspect-panel').hidden=true;$('inspect-chart').hidden=true;}
-function updateInspectionOptions(){const rows=importedAnalytics?.rows||analyticsRows;$('inspect-options').innerHTML=rows.map(r=>`<option value="${r.id}">${esc(r.symbols.join(', '))}</option>`).join('');$('inspect-load').disabled=!rows.length;$('inspect-current').hidden=!importedAnalytics;$('inspect-message').textContent=importedAnalytics?`Loaded CSV: ${importedAnalytics.name} · ${rows.length.toLocaleString()} portfolios. Type or select a portfolio number.`:rows.length?`${rows.length.toLocaleString()} calculated portfolios. Type or select a portfolio number.`:'Calculate Section B or upload a previously downloaded Analytics CSV.';}
+let inspectSortBySharpe = false;
+function renderInspectionOptions() {
+  const rows = [...(importedAnalytics?.rows || analyticsRows)];
+  const ranked = importedAnalytics && inspectSortBySharpe;
+  rows.sort((a, b) => {
+    if (ranked) {
+      const aSharpe = Number.isFinite(a.sharpe) ? a.sharpe : -Infinity;
+      const bSharpe = Number.isFinite(b.sharpe) ? b.sharpe : -Infinity;
+      if (aSharpe !== bSharpe) return bSharpe - aSharpe;
+    }
+    return a.id - b.id;
+  });
+  const select = $('inspect-options');
+  const placeholder = new Option('Select a portfolio', '');
+  placeholder.disabled = true;
+  placeholder.hidden = Boolean(ranked);
+  select.replaceChildren(placeholder, ...rows.map(r => {
+    const sharpe = ranked ? ` · Sharpe ${inspectFmt(r.sharpe)}` : '';
+    return new Option(`#${r.id}${sharpe} · ${r.symbols.join(', ')}`, String(r.id));
+  }));
+  select.size = ranked ? Math.min(rows.length, 10) : 1;
+  select.selectedIndex = 0;
+  select.disabled = !rows.length;
+  $('inspect-sort').hidden = !importedAnalytics;
+  $('inspect-sort').textContent = ranked ? 'Show by portfolio number' : 'Show by Sharpe';
+}
+function updateInspectionOptions() {
+  inspectSortBySharpe = false;
+  renderInspectionOptions();
+  const rows = importedAnalytics?.rows || analyticsRows;
+  $('inspect-load').disabled = !rows.length;
+  $('inspect-current').hidden = !importedAnalytics;
+  const count = rows.length.toLocaleString();
+  $('inspect-message').textContent = importedAnalytics
+    ? `Loaded CSV: ${importedAnalytics.name} · ${count} portfolios. Type or select a portfolio number.`
+    : rows.length ? `${count} calculated portfolios. Type or select a portfolio number.`
+      : 'Calculate Section B or upload a previously downloaded Analytics CSV.';
+}
+$('inspect-options').addEventListener('change', event => {
+  $('inspect-id').value = event.target.value;
+});
+$('inspect-sort').addEventListener('click', () => {
+  inspectSortBySharpe = !inspectSortBySharpe;
+  renderInspectionOptions();
+});
 function readAnalyticsCSV(text,name){const rows=parseCSV(text);if(rows.length<2)throw Error('The CSV contains no portfolio rows.');const h=rows.shift().map(s=>s.trim().toLowerCase()),col=k=>h.indexOf(k.toLowerCase());for(const k of ['Portfolio_ID','Holdings','Valuation_Date','Risk_Lookback_Days','Risk_Free_Rate','Price_Window_End'])if(col(k)<0)throw Error('Missing column: '+k);const ids=new Set(),out=[];for(const row of rows){const get=k=>String(row[col(k)]??'').trim(),id=Number(get('Portfolio_ID')),symbols=get('Holdings').split(/[\s,]+/).filter(Boolean),date=get('Valuation_Date'),end=get('Price_Window_End'),n=Number(get('Risk_Lookback_Days')),rf=Number(get('Risk_Free_Rate'));if(!Number.isSafeInteger(id)||id<1||ids.has(id)||!symbols.length||symbols.length>25||new Set(symbols).size!==symbols.length||symbols.some(s=>!/^[A-Z0-9][A-Z0-9.\-]{0,19}$/.test(s))||!/^\d{4}-\d{2}-\d{2}$/.test(date)||!/^\d{4}-\d{2}-\d{2}$/.test(end)||end>date||![25,90,250].includes(n)||!get('Risk_Free_Rate')||!finite(rf))throw Error('Invalid portfolio row: '+get('Portfolio_ID'));ids.add(id);const rawVol=get("Annual_Volatility_LW");const vol=rawVol===""?null:Number(rawVol);const rawRet=get('EWMA_Annual_Return'),ret=rawRet===''?null:Number(rawRet);out.push({id,symbols,date,end,n,rf,ret:finite(ret)?ret:null,vol:finite(vol)&&vol>=0?vol:null,sharpe:get("Sharpe")===""?null:Number(get("Sharpe"))});}return {name,rows:out};}
 function stockMetrics(prices,n,rf){if(!Array.isArray(prices)||prices.length!==504||!prices.every(p=>finite(p)&&p>0))return {ret:null,vol:null,sharpe:null};const ret=ewmaAnnual(prices),p=prices.slice(-n-1),r=p.slice(1).map((v,i)=>Math.log(v/p[i])),m=mean(r),vol=Math.sqrt(252*r.reduce((s,x)=>s+(x-m)**2,0)/(n-1));return {ret,vol,sharpe:vol>0?(ret-rf)/vol:null};}
 function inspectFmt(x,p=false){return finite(x)?(x*(p?100:1)).toFixed(2)+(p?'%':''):'—';}
@@ -787,7 +944,7 @@ async function loadInspection(useCandidate = false){const id=Number($('inspect-i
     : 'Unavailable';
   $('inspect-summary').textContent=`Valuation ${date} · price window ends ${end} · volatility ${n} days · risk-free rate ${(rf*100).toFixed(2)}% · ${saved?'Saved CSV settings; stock history retrieved now':'Current Section B results'}`;$('inspect-profile-status').textContent='Loading stocks and company descriptions…';renderInspection();$('inspect-heading').focus();try{if(marketSnapshot?.dates[503]===end){v.dates=marketSnapshot.dates;for(const s of v.symbols)if(Object.prototype.hasOwnProperty.call(marketSnapshot.stocks,s))v.stocks[s]=marketSnapshot.stocks[s];}const pending=v.symbols.filter(s=>!Object.prototype.hasOwnProperty.call(v.stocks,s));for(let i=0;i<pending.length;i+=10){const batch=pending.slice(i,i+10),r=await fetch(PORTFOLIO_DATA_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({symbols:batch,valuation_date:end}),signal:controller.signal});if(!r.ok)throw Error('Price history HTTP '+r.status);const d=validateSnapshot(await r.json());if(d.dates[503]!==end||v.dates&&v.dates.join('|')!==d.dates.join('|'))throw Error('Price history does not match saved window.');if(token!==profileRequest)return;v.dates=d.dates;Object.assign(v.stocks,d.stocks);}if(saved)prepareEqualWeightOptimization(v,v.stocks);renderInspection();}catch(e){if(token!==profileRequest)return;$('inspect-profile-status').textContent='Price history error: '+e.message;return;}try{const pending=v.symbols.filter(s=>!profileCache.has(s));if(pending.length){const r=await fetch(PORTFOLIO_PROFILE_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({symbols:pending}),signal:controller.signal});if(!r.ok)throw Error('HTTP '+r.status);const d=await r.json();if(token!==profileRequest)return;for(const p of d.rows||[])if(pending.includes(p.symbol))profileCache.set(p.symbol,p);}renderInspection();$('inspect-profile-status').textContent='Company profiles: Yahoo Finance, current information. Unavailable descriptions use the industry classification.';}catch(e){if(token===profileRequest)$('inspect-profile-status').textContent='Detailed company profiles unavailable; showing available industry classifications.';}finally{if(token===profileRequest)inspectController=null;}}
 function showStockChart(i){const v=inspectedPortfolio,s=v?.symbols[i],p=v?.stocks[s]?.prices;if(!p||!v.dates)return;const w=850,h=310,l=68,r=20,t=20,b=48,lo=Math.min(...p),hi=Math.max(...p),pad=(hi-lo)*.05||Math.abs(hi)*.01||1,min=lo-pad,max=hi+pad,x=k=>l+(w-l-r)*k/(p.length-1),y=z=>t+(h-t-b)*(max-z)/(max-min),parts=[];for(let j=0;j<=4;j++){const a=min+(max-min)*j/4,yy=y(a);parts.push(`<line x1="${l}" x2="${w-r}" y1="${yy}" y2="${yy}" stroke="#dce3ed"/><text x="${l-8}" y="${yy+4}" text-anchor="end" font-size="12">${a.toFixed(2)}</text>`);}for(const k of [0,126,252,378,503])parts.push(`<text x="${x(k)}" y="${h-18}" text-anchor="${k===0?'start':k===503?'end':'middle'}" font-size="12">${esc(v.dates[k])}</text>`);const line=p.map((z,k)=>`${x(k).toFixed(2)},${y(z).toFixed(2)}`).join(' ');$('inspect-chart-title').textContent=`${s} — Adjusted closing price (USD)`;$('inspect-chart-body').innerHTML=`<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(s)} historical adjusted close chart">${parts.join('')}<polyline points="${line}" fill="none" stroke="#345fba" stroke-width="2"/></svg><p class="sampling-caption">First: $${p[0].toFixed(2)} · Last: $${p[p.length-1].toFixed(2)} · ${esc(v.dates[0])} to ${esc(v.dates[503])}</p>`;$('inspect-chart').hidden=false;$('inspect-chart').scrollIntoView({block:'nearest'});}
-$('inspect-load').addEventListener('click',loadInspection);$('inspect-id').addEventListener('keydown',e=>{if(e.key==='Enter')loadInspection();});$('inspect-close').addEventListener('click',closeInspection);$('inspect-chart-close').addEventListener('click',()=>{$('inspect-chart').hidden=true;});$('inspect-table').addEventListener('click',e=>{const b=e.target.closest('button[data-chart-index]');if(b)showStockChart(Number(b.dataset.chartIndex));});$('inspect-current').addEventListener('click',()=>{closeInspection();importedAnalytics=null;$('inspect-file').value='';updateInspectionOptions();});$('inspect-file').addEventListener('change',async()=>{const f=$('inspect-file').files[0];if(!f)return;try{const parsed=readAnalyticsCSV(await f.text(),f.name);closeInspection();importedAnalytics=parsed;$('inspect-id').value=String(parsed.rows[0].id);updateInspectionOptions();}catch(e){$('inspect-message').textContent='Unable to load CSV: '+e.message;}});
+$('inspect-load').addEventListener('click',loadInspection);$('inspect-id').addEventListener('keydown',e=>{if(e.key==='Enter')loadInspection();});$('inspect-close').addEventListener('click',closeInspection);$('inspect-chart-close').addEventListener('click',()=>{$('inspect-chart').hidden=true;});$('inspect-table').addEventListener('click',e=>{const b=e.target.closest('button[data-chart-index]');if(b)showStockChart(Number(b.dataset.chartIndex));});$('inspect-current').addEventListener('click',()=>{closeInspection();importedAnalytics=null;$('inspect-file').value='';updateInspectionOptions();});$('inspect-file').addEventListener('change',async()=>{const f=$('inspect-file').files[0];if(!f)return;try{const parsed=readAnalyticsCSV(await f.text(),f.name);closeInspection();importedAnalytics=parsed;$('inspect-id').value='';updateInspectionOptions();}catch(e){$('inspect-message').textContent='Unable to load CSV: '+e.message;}});
 $('ranking-date').addEventListener('change',setDefaultRiskFreeRate);
 $('ranking-lookback').addEventListener('change',resetAnalytics);
 $('analytics-rf').addEventListener('input',()=>{rateRequest++;rateManual=true;rateAsOf='';$('analytics-rf-note').textContent='Manual rate override.';resetAnalytics();});
@@ -856,3 +1013,14 @@ useSEC();
 loadDefaultEodDate();
 })();
 </script>
+
+
+	    </div><!-- page-content -->
+		<footer>
+        <div>
+            <span class=""><i class="fas fa-envelope fa-2x" aria-hidden="true"></i></span>
+            <span>We can be contacted at risksnap.contact@gmail.com</span>
+        </div>
+		</footer>
+	</body>
+</html>
