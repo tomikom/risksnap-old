@@ -2733,10 +2733,30 @@ async function rsReadKospiPerp() {
     });
   }
 
-  function draw(rows, label, labelDate = dateLabel, timeAxis = false) {
+  async function readWtiPerp(startTime) {
+    const coin = "xyz:CL";
+    const [history, latest] = await Promise.allSettled([
+      rsPerpInfo({ type: "candleSnapshot", req: { coin, interval: "1d", startTime, endTime: Date.now() } }),
+      rsReadPerp(coin)
+    ]);
+    const candles = Array.isArray(history.value) ? history.value : [];
+    const points = candles.filter(row => Number.isFinite(row.t) && row.t >= startTime
+        && Number.isFinite(Number(row.c)) && Number(row.c) > 0)
+      .map(row => ({ date: new Date(row.t).toISOString().slice(0, 10), price: Number(row.c), perp: true }));
+    const trade = latest.value;
+    if (trade) {
+      // The latest trade replaces the still-open daily candle.
+      const tradeDay = trade.time.toISOString().slice(0, 10);
+      return points.filter(row => row.date < tradeDay)
+        .concat({ date: trade.time.toISOString(), price: trade.price, perp: true, latest: true });
+    }
+    return points;
+  }
+
+  function draw(rows, label, labelDate = dateLabel, timeAxis = false, compareWti = false) {
     container.innerHTML = "";
-    const clean = (rows || []).map(row => ({ date: String(row.date || row.Date || ""), latest: !!row.latest, overnight: !!row.overnight, price: Number(row.price ?? row.value ?? row.Breakeven10Y) }))
-      .filter(row => row.date && Number.isFinite(row.price))
+    const clean = (rows || []).map(row => ({ date: String(row.date || row.Date || ""), latest: !!row.latest, overnight: !!row.overnight, perp: !!row.perp, price: Number(row.price ?? row.value ?? row.Breakeven10Y) }))
+      .filter(row => row.date && Number.isFinite(row.price) && (!compareWti || Number.isFinite(Date.parse(row.date))))
       .sort((a, b) => timeAxis ? Date.parse(a.date) - Date.parse(b.date) : a.date.localeCompare(b.date));
     if (clean.length < 2) return false;
     const width = 920, height = 280, margin = { left: 72, right: 22, top: 18, bottom: 42 };
@@ -2758,7 +2778,10 @@ async function rsReadKospiPerp() {
     }
     svg.appendChild(svgNode("line", { x1: margin.left, y1: margin.top, x2: margin.left, y2: height - margin.bottom, class: "rs-chart-axis" }));
     svg.appendChild(svgNode("line", { x1: margin.left, y1: height - margin.bottom, x2: width - margin.right, y2: height - margin.bottom, class: "rs-chart-axis" }));
-    [0, Math.floor((clean.length - 1) / 2), clean.length - 1]
+    const middle = compareWti
+      ? clean.findIndex(row => Date.parse(row.date) >= firstTime + timeSpan / 2)
+      : Math.floor((clean.length - 1) / 2);
+    [0, middle, clean.length - 1]
       .filter((index, position, indices) => indices.indexOf(index) === position)
       .forEach(index => {
       svg.appendChild(svgNode("text", { x: x(index), y: height - 15, class: "rs-chart-label", "text-anchor": index === 0 ? "start" : (index === clean.length - 1 ? "end" : "middle") }, labelDate(clean[index].date)));
@@ -2766,10 +2789,17 @@ async function rsReadKospiPerp() {
     const last = clean[clean.length - 1];
     const historyPath = [];
     const gapPath = [];
+    const perpPath = [];
+    let previousFuturesIndex = -1;
     clean.forEach((row, index) => {
       const point = `${x(index).toFixed(2)},${y(row.price).toFixed(2)}`;
-      const previous = clean[index - 1];
-      const gap = timeAxis && previous && (row.overnight || previous.overnight
+      if (row.perp) {
+        perpPath.push(`${perpPath.length ? "L" : "M"}${point}`);
+        return;
+      }
+      const previous = clean[previousFuturesIndex];
+      previousFuturesIndex = index;
+      const gap = !compareWti && timeAxis && previous && (row.overnight || previous.overnight
         || Date.parse(row.date) - Date.parse(previous.date) > 10 * 60 * 1000);
       historyPath.push(`${!previous || gap ? "M" : "L"}${point}`);
       if (gap) {
@@ -2777,14 +2807,17 @@ async function rsReadKospiPerp() {
       }
     });
     svg.appendChild(svgNode("path", { d: historyPath.join(" "), class: "rs-chart-line" }));
+    if (perpPath.length) {
+      svg.appendChild(svgNode("path", { d: perpPath.join(" "), fill: "none", stroke: "#ad4900", "stroke-width": 2 }));
+    }
     if (gapPath.length) {
       svg.appendChild(svgNode("path", {
         d: gapPath.join(" "), class: "rs-chart-line", "stroke-dasharray": "5 5"
       }));
     }
-    const latestIndex = clean.findLastIndex(row => row.latest);
+    const latestIndex = clean.findLastIndex(row => row.latest || row.perp);
     if (latestIndex >= 0) {
-      svg.appendChild(svgNode("circle", { cx: x(latestIndex), cy: y(clean[latestIndex].price), r: 5, fill: "#3A5FCD", stroke: "#fff", "stroke-width": 1.5 }));
+      svg.appendChild(svgNode("circle", { cx: x(latestIndex), cy: y(clean[latestIndex].price), r: 5, fill: clean[latestIndex].perp ? "#ad4900" : "#3A5FCD", stroke: "#fff", "stroke-width": 1.5 }));
     }
     const hoverLine = svgNode("line", { x1: 0, y1: margin.top, x2: 0, y2: height - margin.bottom, class: "rs-chart-hover-line", visibility: "hidden" });
     const hoverPoint = svgNode("circle", { cx: 0, cy: 0, r: 4, class: "rs-chart-hover-point", visibility: "hidden" });
@@ -2794,12 +2827,18 @@ async function rsReadKospiPerp() {
     overlay.addEventListener("mousemove", event => {
       const rect = svg.getBoundingClientRect(), scaleX = width / rect.width;
       const px = (event.clientX - rect.left) * scaleX;
+      const py = (event.clientY - rect.top) * scaleX;
+      const distance = index => compareWti
+        ? Math.hypot(x(index) - px, y(clean[index].price) - py)
+        : Math.abs(x(index) - px);
       const index = clean.reduce((nearest, row, index) =>
-        Math.abs(x(index) - px) < Math.abs(x(nearest) - px) ? index : nearest, 0);
+        distance(index) < distance(nearest) ? index : nearest, 0);
       const row = clean[index], xx = x(index), yy = y(row.price);
       hoverLine.setAttribute("x1", xx); hoverLine.setAttribute("x2", xx); hoverLine.setAttribute("visibility", "visible");
       hoverPoint.setAttribute("cx", xx); hoverPoint.setAttribute("cy", yy); hoverPoint.setAttribute("visibility", "visible");
-      tip.innerHTML = `<strong>${safe(label)}</strong><br>${safe(labelDate(row.date))}${row.overnight ? " · Yahoo overnight quote" : row.latest ? " · latest available quote" : ""}<br>${safe(chartQuotePrice(row.price))}`;
+      const seriesLabel = row.perp ? "Hyperliquid WTI perpetual" : compareWti ? "NYMEX WTI futures" : label;
+      const hoverDate = row.perp && row.latest ? `${rsPerpTimeFormat.format(new Date(row.date))} ET` : labelDate(row.date);
+      tip.innerHTML = `<strong>${safe(seriesLabel)}</strong><br>${safe(hoverDate)}${row.overnight ? " · Yahoo overnight quote" : row.latest ? (row.perp ? " · last trade" : " · latest available quote") : ""}<br>${safe(chartQuotePrice(row.price))}`;
       tip.style.display = "block";
       const chartRect = container.getBoundingClientRect();
       const cx = (rect.left - chartRect.left) + (xx / width) * rect.width;
@@ -2818,9 +2857,11 @@ async function rsReadKospiPerp() {
     const request = ++chartRequest;
     const symbol = selectedSymbol, range = selectedRange, name = selectedName || symbol;
     const isBreakeven = symbol === "T10YIE";
+    const compareWti = symbol === "CL=F";
     const longRange = range === "3y" || range === "5y";
     title.textContent = `${name} History`;
     status.textContent = "Loading...";
+    panel.querySelector("[data-wti-legend]")?.remove();
     container.innerHTML = "";
     const currentLookup = panel.parentNode === chartSlot && lookupData?.symbol === symbol ? lookupData : null;
     if (range === "1d" && currentLookup) {
@@ -2854,7 +2895,7 @@ async function rsReadKospiPerp() {
       }
       return;
     }
-    const latestPromise = isBreakeven ? Promise.resolve(null) : currentLookup
+    const latestPromise = isBreakeven || compareWti ? Promise.resolve(null) : currentLookup
       ? currentLookup.quote.catch(() => null) : fetch(quoteEndpoint, {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ symbols: [symbol] })
     }).then(response => response.ok ? response.json() : null).catch(() => null);
@@ -2895,6 +2936,35 @@ async function rsReadKospiPerp() {
           latestQuote = { date: quoteDate, price, latest: true };
           rows.push(latestQuote);
         }
+      }
+      if (compareWti) {
+        const futures = rows.filter(row => /^\d{4}-\d{2}-\d{2}$/.test(row.date || row.Date || "")
+            && Number.isFinite(Number(row.price ?? row.value)))
+          .sort((a, b) => (a.date || a.Date).localeCompare(b.date || b.Date));
+        if (!futures.length) {
+          status.textContent = "No usable NYMEX WTI futures history returned.";
+          return;
+        }
+        const firstDate = futures[0].date || futures[0].Date;
+        const close = futures.at(-1);
+        const perp = await readWtiPerp(Date.parse(firstDate));
+        if (request !== chartRequest) return;
+        const ok = draw(futures.concat(perp), "WTI crude oil (USD per barrel)",
+          value => dateLabel(value.slice(0, 10)), true, true);
+        const perpTrade = perp.at(-1);
+        const summary = perpTrade?.latest
+          ? ` · Hyperliquid last trade $${chartQuotePrice(perpTrade.price)} at ${rsPerpTimeFormat.format(new Date(perpTrade.date))} ET`
+          : perp.length ? " · Hyperliquid daily prices" : " · Hyperliquid data unavailable";
+        status.textContent = ok
+          ? `NYMEX close $${chartQuotePrice(Number(close.price ?? close.value))} on ${dateLabel(close.date || close.Date)}${summary} · USD/bbl`
+          : "No usable history returned.";
+        if (ok && perp.length) {
+          const legend = document.createElement("div");
+          legend.innerHTML = '<span style="color:#3A5FCD">● NYMEX WTI futures</span> &nbsp; <span style="color:#ad4900">● Hyperliquid WTI perpetual</span>';
+          container.before(legend);
+          legend.dataset.wtiLegend = "";
+        }
+        return;
       }
       const ok = draw(rows, name);
       const clean = (rows || []).filter(row => row && (row.date || row.Date) && Number.isFinite(Number(row.price ?? row.value ?? row.Breakeven10Y)));
